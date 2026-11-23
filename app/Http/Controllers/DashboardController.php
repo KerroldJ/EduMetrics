@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BuildDashboardAnalytics;
 use App\Models\Evaluation;
 use App\Models\EvaluationForm;
 use App\Models\EvaluationPeriod;
@@ -9,7 +10,9 @@ use App\Models\Strand;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -18,7 +21,7 @@ class DashboardController extends Controller
     /**
      * Handle the incoming request.
      */
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, BuildDashboardAnalytics $buildAnalytics): Response|RedirectResponse
     {
         $user = $request->user();
         $audience = match (true) {
@@ -28,8 +31,23 @@ class DashboardController extends Controller
             default => 'member',
         };
 
+        if ($audience === 'student') {
+            return to_route('evaluations.index');
+        }
+
         $activity = [];
+        $evaluationPeriods = collect();
+        $selectedPeriod = null;
+        $interval = 'daily';
+        $analytics = null;
         if ($audience === 'admin') {
+            $request->validate(['period_id' => ['nullable', 'integer', Rule::exists('evaluation_periods', 'id')], 'interval' => ['nullable', Rule::in(['daily', 'weekly', 'monthly'])]]);
+            $interval = $request->input('interval') ?: 'daily';
+            $evaluationPeriods = EvaluationPeriod::orderByDesc('opens_at')->orderByDesc('id')->get(['id', 'name', 'school_year', 'status', 'opens_at', 'closes_at']);
+            $selectedPeriod = $request->filled('period_id')
+                ? $evaluationPeriods->firstWhere('id', $request->integer('period_id'))
+                : ($evaluationPeriods->first(fn (EvaluationPeriod $period): bool => $period->isOpen()) ?? $evaluationPeriods->first());
+            $analytics = $selectedPeriod ? $buildAnalytics->handle($selectedPeriod, $interval) : null;
             $activity = [
                 'strandCount' => Strand::where('is_active', true)->count(),
                 'assignmentCount' => TeacherAssignment::where('is_active', true)->count(),
@@ -37,14 +55,6 @@ class DashboardController extends Controller
                 'openPeriodCount' => EvaluationPeriod::where('status', 'open')->where('opens_at', '<=', now())->where('closes_at', '>', now())->count(),
                 'submissionCount' => Evaluation::count(),
             ];
-        } elseif ($audience === 'student') {
-            $pending = 0;
-            foreach (EvaluationPeriod::where('school_year', $user->school_year)->where('status', 'open')->where('opens_at', '<=', now())->where('closes_at', '>', now())->get() as $period) {
-                $teachers = $user->eligibleAssignments($period)->pluck('teacher_id')->unique();
-                $submitted = Evaluation::where('student_id', $user->id)->where('evaluation_period_id', $period->id)->pluck('teacher_id');
-                $pending += $teachers->diff($submitted)->count();
-            }
-            $activity = ['pendingCount' => $pending, 'submittedCount' => Evaluation::where('student_id', $user->id)->count()];
         } elseif ($audience === 'teacher') {
             $released = Evaluation::where('teacher_id', $user->id)->whereHas('period', fn (Builder $query): Builder => $query->where('status', 'released'))
                 ->select('evaluation_period_id')->selectRaw('COUNT(*) AS response_count')->with('period')->groupBy('evaluation_period_id')->get()
@@ -54,6 +64,9 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'audience' => $audience,
+            'evaluationPeriods' => $evaluationPeriods,
+            'filters' => ['period_id' => $selectedPeriod?->id, 'interval' => $interval],
+            'analytics' => $analytics,
             'activity' => $activity,
             'roleLabel' => $user->getRoleNames()->first() ?? 'Access pending',
             'overview' => $audience === 'admin' ? [

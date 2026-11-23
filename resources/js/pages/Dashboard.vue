@@ -2,6 +2,7 @@
 import { dashboard } from '@/routes';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import DashboardAnalytics from '@/components/DashboardAnalytics.vue';
 import SchoolPage from '@/components/SchoolPage.vue';
 import { Button } from '@/components/ui/button';
 import { useSchoolNavigation } from '@/composables/useSchoolNavigation';
@@ -13,6 +14,11 @@ import { index as strands } from '@/routes/strands';
 import { index as assignments } from '@/routes/assignments';
 import { index as forms } from '@/routes/forms';
 import { index as periods } from '@/routes/periods';
+import type {
+    DashboardAnalytics as Analytics,
+    DashboardFilters,
+    DashboardPeriod,
+} from '@/types/dashboard';
 defineOptions({
     layout: {
         breadcrumbs: [{ title: 'Dashboard', href: dashboard() }],
@@ -37,6 +43,9 @@ const props = defineProps<{
     roleLabel: string;
     overview: Overview | null;
     activity: Record<string, number>;
+    analytics: Analytics | null;
+    evaluationPeriods: DashboardPeriod[];
+    filters: DashboardFilters;
 }>();
 const page = usePage();
 const navigation = useSchoolNavigation();
@@ -116,70 +125,82 @@ const action = computed(() =>
                     ? 'Your teaching feedback'
                     : 'Welcome to EduMetric'
         "
-        description="Teacher performance evaluation for your school community."
-        ><template #actions
+        :description="
+            audience === 'admin'
+                ? 'Track student participation and evaluation submissions across your school.'
+                : 'Teacher performance evaluation for your school community.'
+        "
+        ><template v-if="audience !== 'admin'" #actions
             ><Button variant="outline" as-child
                 ><Link :href="edit()">Account settings</Link></Button
             ></template
         >
-        <section
-            class="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-[#102f50] p-6 text-white sm:p-8"
-        >
-            <div>
-                <p class="text-sm text-blue-100">{{ roleLabel }}</p>
-                <h2 class="mt-2 text-2xl font-semibold">
-                    Welcome back, {{ page.props.auth.user.name }}
-                </h2>
-                <p class="mt-3 max-w-2xl text-sm leading-6 text-blue-100/85">
-                    {{
-                        audience === 'admin'
-                            ? 'Manage school records, prepare your evaluation period, and review feedback as students submit it.'
-                            : audience === 'student'
-                              ? 'Review your assigned teachers and complete each evaluation before its deadline.'
-                              : audience === 'teacher'
-                                ? 'Review your released results, question averages, and anonymous student feedback.'
-                                : 'Contact the school administrator to have your role and school enrollment confirmed.'
-                    }}
-                </p>
-            </div>
-            <Button
-                v-if="action"
-                as-child
-                class="bg-white text-[#102f50] hover:bg-blue-50"
-                ><Link :href="action.href">{{ action.title }}</Link></Button
-            >
-        </section>
-        <div
-            v-if="stats.length"
-            class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
+        <DashboardAnalytics
+            v-if="audience === 'admin'"
+            :analytics="analytics"
+            :periods="evaluationPeriods"
+            :filters="filters"
+        />
+        <template v-else>
             <section
-                v-for="stat in stats"
-                :key="stat.label"
-                class="school-panel"
+                class="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-[#102f50] p-6 text-white sm:p-8"
             >
-                <h2 class="text-sm text-slate-500">{{ stat.label }}</h2>
-                <p class="mt-3 text-3xl font-semibold">
-                    {{ (stat.value ?? 0).toLocaleString() }}
-                </p>
-            </section>
-        </div>
-        <section v-if="modules.length" class="school-panel">
-            <h2 class="font-semibold">Your workspace</h2>
-            <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                <Link
-                    v-for="item in modules"
-                    :key="item.title"
-                    :href="item.href"
-                    class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-4 text-sm font-medium transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:border-slate-700 dark:hover:bg-slate-800"
-                    ><component
-                        :is="item.icon"
-                        class="size-5 text-[#376d9d] dark:text-blue-300"
-                        aria-hidden="true"
-                    />{{ item.title }}</Link
+                <div>
+                    <p class="text-sm text-blue-100">{{ roleLabel }}</p>
+                    <h2 class="mt-2 text-2xl font-semibold">
+                        Welcome back, {{ page.props.auth.user.name }}
+                    </h2>
+                    <p
+                        class="mt-3 max-w-2xl text-sm leading-6 text-blue-100/85"
+                    >
+                        {{
+                            audience === 'student'
+                                ? 'Review your assigned teachers and complete each evaluation before its deadline.'
+                                : audience === 'teacher'
+                                  ? 'Review your released results, question averages, and anonymous student feedback.'
+                                  : 'Contact the school administrator to have your role and school enrollment confirmed.'
+                        }}
+                    </p>
+                </div>
+                <Button
+                    v-if="action"
+                    as-child
+                    class="bg-white text-[#102f50] hover:bg-blue-50"
+                    ><Link :href="action.href">{{ action.title }}</Link></Button
                 >
+            </section>
+            <div
+                v-if="stats.length"
+                class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            >
+                <section
+                    v-for="stat in stats"
+                    :key="stat.label"
+                    class="school-panel"
+                >
+                    <h2 class="text-sm text-slate-500">{{ stat.label }}</h2>
+                    <p class="mt-3 text-3xl font-semibold">
+                        {{ (stat.value ?? 0).toLocaleString() }}
+                    </p>
+                </section>
             </div>
-        </section>
+            <section v-if="modules.length" class="school-panel">
+                <h2 class="font-semibold">Your workspace</h2>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <Link
+                        v-for="item in modules"
+                        :key="item.title"
+                        :href="item.href"
+                        class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-4 text-sm font-medium transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:border-slate-700 dark:hover:bg-slate-800"
+                        ><component
+                            :is="item.icon"
+                            class="size-5 text-[#376d9d] dark:text-blue-300"
+                            aria-hidden="true"
+                        />{{ item.title }}</Link
+                    >
+                </div>
+            </section>
+        </template>
         <div
             v-if="overview"
             class="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]"

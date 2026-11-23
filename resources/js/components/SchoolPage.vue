@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
-defineProps<{ title: string; description?: string }>();
+import { cn } from '@/lib/utils';
+defineProps<{ title: string; description?: string; contentClass?: string }>();
 const page = usePage();
 </script>
 <template>
@@ -8,7 +9,11 @@ const page = usePage();
         class="min-h-full flex-1 bg-[#f5f8fc] p-4 text-slate-900 sm:p-6 lg:p-8 dark:bg-slate-950 dark:text-slate-100"
     >
         <Head :title="title" />
-        <div class="mx-auto flex max-w-7xl flex-col gap-6">
+        <div
+            :class="
+                cn('mx-auto flex w-full max-w-7xl flex-col gap-6', contentClass)
+            "
+        >
             <header class="flex flex-wrap items-start justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-semibold tracking-tight">

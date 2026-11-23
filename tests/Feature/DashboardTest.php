@@ -41,11 +41,17 @@ test('administrators see real account counts and a limited account list', functi
         ->missing('overview.recentAccounts.0.two_factor_secret'));
 });
 
-test('teachers and students see their own dashboard without administrative account data', function (string $email, string $audience, string $role) {
+test('teachers see their dashboard and students go directly to evaluations', function (string $email, string $audience, string $role) {
     $this->seed(DemoAccountSeeder::class);
     $user = User::query()->where('email', $email)->firstOrFail();
 
     $response = $this->actingAs($user)->get(route('dashboard'));
+
+    if ($audience === 'student') {
+        $response->assertRedirectToRoute('evaluations.index');
+
+        return;
+    }
 
     $response->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Dashboard')

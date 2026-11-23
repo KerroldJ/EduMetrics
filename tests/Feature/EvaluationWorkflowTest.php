@@ -30,6 +30,23 @@ function evaluationScenario(): array
     return compact('admin', 'teacher', 'student', 'strand', 'assignment', 'form', 'first', 'second', 'period');
 }
 
+test('automatically closing the previous period preserves its submissions without releasing results', function () {
+    $this->freezeTime();
+    extract(evaluationScenario());
+    $this->actingAs($student)->post(route('evaluations.store', $period), ['assignment_id' => $assignment->id, 'ratings' => [$first->id => 4, $second->id => 3]])->assertSessionHasNoErrors();
+    $evaluation = Evaluation::firstOrFail();
+    $nextPeriod = EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'school_year' => '2026-2027', 'status' => 'draft', 'closes_at' => now()->addDays(2)]);
+
+    $this->actingAs($admin)->post(route('periods.transition', $nextPeriod), ['action' => 'open'])->assertSessionHasNoErrors();
+
+    expect($period->fresh()->status)->toBe('closed');
+    expect($period->fresh()->released_at)->toBeNull();
+    expect(EvaluationPeriod::where('status', 'open')->sole()->id)->toBe($nextPeriod->id);
+    $this->assertDatabaseHas('evaluations', ['id' => $evaluation->id, 'evaluation_period_id' => $period->id]);
+    $this->assertDatabaseCount('evaluation_responses', 2);
+    $this->actingAs($teacher)->get(route('results.index'))->assertInertia(fn (Assert $page) => $page->has('results', 0));
+});
+
 test('students evaluate eligible teachers and teachers see only their released anonymous results', function () {
     extract(evaluationScenario());
     $payload = ['assignment_id' => $assignment->id, 'ratings' => [$first->id => 4, $second->id => 1], 'comment' => 'Helpful lessons'];

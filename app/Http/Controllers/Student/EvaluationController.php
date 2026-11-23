@@ -25,27 +25,43 @@ class EvaluationController extends Controller
         $adminView = $request->user()->can('evaluations.monitor');
         $user = $this->studentForView($request);
         $teachers = [];
+        $evaluationOpen = false;
+        $nextPeriod = null;
         if ($user) {
             $periods = EvaluationPeriod::where('school_year', $user->school_year)
                 ->where('status', 'open')->where('opens_at', '<=', now())->where('closes_at', '>', now())
                 ->whereNotNull('evaluation_form_id')->orderByDesc('id')->get(['id', 'name']);
-            $submitted = Evaluation::where('student_id', $user->id)->whereIn('evaluation_period_id', $periods->modelKeys())
-                ->get(['teacher_id', 'evaluation_period_id'])->keyBy(fn (Evaluation $evaluation): string => $evaluation->teacher_id.':'.$evaluation->evaluation_period_id);
-            $teachers = $user->eligibleAssignments()->with('teacher:id,name')->orderBy('id')->get()
-                ->unique('teacher_id')->sortBy('teacher.name')->values()->map(fn (TeacherAssignment $assignment): array => [
-                    'id' => (int) $assignment->teacher_id,
-                    'name' => $assignment->teacher->name,
-                    'assignment_id' => (int) $assignment->id,
-                    'evaluations' => $periods->map(fn (EvaluationPeriod $period): array => [
-                        'period_id' => $period->id,
-                        'period' => $period->name,
-                        'submitted' => $submitted->has($assignment->teacher_id.':'.$period->id),
-                    ])->all(),
-                ])->all();
+            $evaluationOpen = $periods->isNotEmpty();
+            if (! $adminView && ! $evaluationOpen && $user->school_year) {
+                $nextPeriod = EvaluationPeriod::where('school_year', $user->school_year)
+                    ->whereIn('status', ['draft', 'open'])
+                    ->whereNotNull('evaluation_form_id')
+                    ->where('opens_at', '>', now())
+                    ->where('closes_at', '>', now())
+                    ->orderBy('opens_at')->orderBy('id')
+                    ->first(['name', 'opens_at', 'closes_at']);
+            }
+            if ($adminView || $evaluationOpen) {
+                $submitted = Evaluation::where('student_id', $user->id)->whereIn('evaluation_period_id', $periods->modelKeys())
+                    ->get(['teacher_id', 'evaluation_period_id'])->keyBy(fn (Evaluation $evaluation): string => $evaluation->teacher_id.':'.$evaluation->evaluation_period_id);
+                $teachers = $user->eligibleAssignments()->with('teacher:id,name')->orderBy('id')->get()
+                    ->unique('teacher_id')->sortBy('teacher.name')->values()->map(fn (TeacherAssignment $assignment): array => [
+                        'id' => (int) $assignment->teacher_id,
+                        'name' => $assignment->teacher->name,
+                        'assignment_id' => (int) $assignment->id,
+                        'evaluations' => $periods->map(fn (EvaluationPeriod $period): array => [
+                            'period_id' => $period->id,
+                            'period' => $period->name,
+                            'submitted' => $submitted->has($assignment->teacher_id.':'.$period->id),
+                        ])->all(),
+                    ])->all();
+            }
         }
 
         return Inertia::render('student/Evaluations', [
             'adminView' => $adminView,
+            'evaluationOpen' => $evaluationOpen,
+            'nextPeriod' => $nextPeriod,
             'students' => $adminView ? User::role('Student')->orderBy('name')->get(['id', 'name', 'school_id']) : [],
             'selectedStudent' => $user?->only(['id', 'name']),
             'teachers' => $teachers,

@@ -58,6 +58,9 @@ class EvaluationPeriodController extends Controller
         $data = $request->validate(['action' => ['required', Rule::in(['open', 'close', 'release'])]]);
         Gate::authorize($data['action'] === 'release' ? 'results.release' : 'periods.manage');
         DB::transaction(function () use ($period, $data): void {
+            if ($data['action'] === 'open') {
+                EvaluationPeriod::orderBy('id')->lockForUpdate()->get(['id']);
+            }
             $period = EvaluationPeriod::whereKey($period->id)->lockForUpdate()->firstOrFail();
             $valid = match ($data['action']) {
                 'open' => $period->status === 'draft' && $period->closes_at->gt(now()), 'close' => $period->status === 'open', 'release' => $period->status === 'closed', default => false
@@ -73,7 +76,11 @@ class EvaluationPeriodController extends Controller
             }
             if ($data['action'] === 'open' && ! $period->form->criteria()->exists()) {
                 throw ValidationException::withMessages(['period' => 'The pinned template version must have questions.']);
-            } $period->update(['status' => match ($data['action']) {
+            }
+            if ($data['action'] === 'open') {
+                EvaluationPeriod::where('status', 'open')->where('id', '!=', $period->id)->update(['status' => 'closed']);
+            }
+            $period->update(['status' => match ($data['action']) {
                 'open' => 'open','close' => 'closed','release' => 'released'
             }, 'released_at' => $data['action'] === 'release' ? now() : null]);
         });

@@ -23,6 +23,19 @@ type PermissionItem = NavItem & {
     anyPermissions?: string[];
 };
 
+export function useStudentView() {
+    const page = usePage();
+    return computed(() => {
+        const permissions = page.props.permissions ?? [];
+        return (
+            permissions.includes('evaluations.submit') &&
+            !permissions.includes('evaluations.monitor') &&
+            !permissions.includes('users.manage') &&
+            !permissions.includes('results.view-own')
+        );
+    });
+}
+
 export function useSchoolNavigationGroups() {
     const page = usePage();
     return computed<NavGroup[]>(() => {

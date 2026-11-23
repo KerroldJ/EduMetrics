@@ -116,3 +116,86 @@ test('template management permission allows preparing templates without period m
     $this->assertDatabaseCount('evaluation_periods', 0);
     expect($form->criteria->sole()->prompt)->toBe('Explains clearly');
 });
+
+test('opening a period automatically closes the previous one across all schedules and school years', function (string $case) {
+    $this->freezeTime();
+    $this->actingAs(templateFirstAdmin())->post(route('forms.store'), independentTemplateData())->assertSessionHasNoErrors();
+    $form = EvaluationForm::firstOrFail();
+    SchoolYear::factory()->create(['name' => '2027-2028']);
+    $existing = EvaluationPeriod::factory()->create([
+        'evaluation_form_id' => $form->id,
+        'school_year' => $case === 'other school year' ? '2027-2028' : '2026-2027',
+        'status' => 'open',
+        'opens_at' => $case === 'future' ? now()->addDay() : now()->subDays(2),
+        'closes_at' => $case === 'expired' ? now()->subDay() : now()->addDays(2),
+    ]);
+    $draft = EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'school_year' => '2026-2027', 'status' => 'draft', 'closes_at' => now()->addDay()]);
+
+    $this->post(route('periods.transition', $draft), ['action' => 'open'])
+        ->assertSessionHasNoErrors()->assertRedirectToRoute('periods.index');
+
+    expect($draft->fresh()->status)->toBe('open');
+    expect($existing->fresh()->status)->toBe('closed');
+    expect(EvaluationPeriod::where('status', 'open')->sole()->id)->toBe($draft->id);
+})->with(['active', 'future', 'expired', 'other school year']);
+
+test('closing the current period allows the next draft to be opened', function () {
+    $this->freezeTime();
+    $this->actingAs(templateFirstAdmin())->post(route('forms.store'), independentTemplateData())->assertSessionHasNoErrors();
+    $form = EvaluationForm::firstOrFail();
+    $existing = EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'status' => 'open']);
+    $draft = EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'status' => 'draft', 'closes_at' => now()->addDay()]);
+
+    $this->post(route('periods.transition', $existing), ['action' => 'close'])->assertSessionHasNoErrors();
+    $this->post(route('periods.transition', $draft), ['action' => 'open'])->assertSessionHasNoErrors();
+
+    expect($existing->fresh()->status)->toBe('closed');
+    expect($draft->fresh()->status)->toBe('open');
+    expect(EvaluationPeriod::where('status', 'open')->sole()->id)->toBe($draft->id);
+});
+
+test('closed and released periods do not prevent a new period from opening', function (string $status) {
+    $this->freezeTime();
+    $this->actingAs(templateFirstAdmin())->post(route('forms.store'), independentTemplateData())->assertSessionHasNoErrors();
+    $form = EvaluationForm::firstOrFail();
+    EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'status' => $status]);
+    $draft = EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'status' => 'draft', 'closes_at' => now()->addDay()]);
+
+    $this->post(route('periods.transition', $draft), ['action' => 'open'])->assertSessionHasNoErrors();
+
+    expect(EvaluationPeriod::where('status', 'open')->sole()->id)->toBe($draft->id);
+})->with(['closed', 'released']);
+
+test('invalid new periods leave the current period open', function (string $case) {
+    $this->freezeTime();
+    $this->actingAs(templateFirstAdmin())->post(route('forms.store'), independentTemplateData())->assertSessionHasNoErrors();
+    $form = EvaluationForm::firstOrFail();
+    $existing = EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'status' => 'open']);
+    $draft = EvaluationPeriod::factory()->create([
+        'evaluation_form_id' => match ($case) {
+            'missing template' => null,
+            'empty template' => EvaluationForm::factory()->create()->id,
+            default => $form->id,
+        },
+        'status' => 'draft',
+        'closes_at' => $case === 'expired' ? now()->subMinute() : now()->addDay(),
+    ]);
+
+    $this->post(route('periods.transition', $draft), ['action' => 'open'])->assertSessionHasErrors('period');
+
+    expect($draft->fresh()->status)->toBe('draft');
+    expect(EvaluationPeriod::where('status', 'open')->sole()->id)->toBe($existing->id);
+})->with(['missing template', 'empty template', 'expired']);
+
+test('opening a new period closes all previously open periods', function () {
+    $this->freezeTime();
+    $this->actingAs(templateFirstAdmin())->post(route('forms.store'), independentTemplateData())->assertSessionHasNoErrors();
+    $form = EvaluationForm::firstOrFail();
+    $existing = EvaluationPeriod::factory()->count(2)->create(['evaluation_form_id' => $form->id, 'status' => 'open']);
+    $draft = EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'status' => 'draft', 'closes_at' => now()->addDay()]);
+
+    $this->post(route('periods.transition', $draft), ['action' => 'open'])->assertSessionHasNoErrors();
+
+    expect(EvaluationPeriod::where('status', 'open')->sole()->id)->toBe($draft->id);
+    expect(EvaluationPeriod::whereKey($existing->modelKeys())->pluck('status')->all())->toBe(['closed', 'closed']);
+});

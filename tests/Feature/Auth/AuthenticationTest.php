@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Database\Seeders\DemoAccountSeeder;
 use Illuminate\Support\Facades\RateLimiter;
 
 test('login screen can be rendered', function () {
@@ -32,6 +33,16 @@ test('users with legacy two factor data can authenticate with their password', f
     $response->assertRedirect(route('dashboard', absolute: false));
     $response->assertSessionMissing('login.id');
     $this->assertAuthenticatedAs($user);
+});
+
+test('student login lands on evaluations through the dashboard redirect', function () {
+    $this->seed(DemoAccountSeeder::class);
+
+    $this->post(route('login.store'), ['email' => 'student@edumetric.test', 'password' => 'password'])
+        ->assertRedirect(route('dashboard', absolute: false));
+
+    $this->get(route('dashboard'))->assertRedirectToRoute('evaluations.index');
+    $this->get(route('evaluations.index'))->assertOk();
 });
 
 test('users can not authenticate with invalid password', function () {

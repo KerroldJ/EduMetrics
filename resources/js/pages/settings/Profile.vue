@@ -9,7 +9,9 @@ import SchoolPage from '@/components/SchoolPage.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { useStudentView } from '@/composables/useSchoolNavigation';
 import { dashboard } from '@/routes';
+import { index as evaluations } from '@/routes/evaluations';
 import { edit, update } from '@/routes/profile';
 import { update as updatePassword } from '@/routes/profile/password';
 import { send } from '@/routes/verification';
@@ -24,6 +26,7 @@ defineOptions({
 });
 defineProps<{ mustVerifyEmail: boolean; status?: string }>();
 const page = usePage();
+const studentView = useStudentView();
 const user = computed(() => page.props.auth.user);
 const form = useForm({
     name: user.value.name,
@@ -75,9 +78,15 @@ function submit() {
 </script>
 <template>
     <SchoolPage
-        title="Update profile"
+        :title="studentView ? 'Account settings' : 'Update profile'"
         description="Manage your profile picture, contact information, and password."
+        :content-class="studentView ? 'max-w-3xl' : undefined"
     >
+        <template v-if="studentView" #actions>
+            <Button variant="outline" as-child>
+                <Link :href="evaluations()">Back to evaluations</Link>
+            </Button>
+        </template>
         <form class="school-panel w-full max-w-3xl" @submit.prevent="submit">
             <FormErrors :errors="form.errors" />
             <fieldset

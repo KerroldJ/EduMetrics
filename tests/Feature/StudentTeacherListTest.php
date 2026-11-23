@@ -43,7 +43,7 @@ test('students see each assigned teacher once and open the questionnaire only th
         ->component('student/Evaluate')->where('assignment.teacher', $teacher->name)->where('form.description', 'Questionnaire instructions belong on the form.')->has('form.criteria', 1));
 });
 
-test('assigned teachers remain visible without a currently open evaluation', function (string $state) {
+test('students see a schedule notice without teachers when no evaluation is open', function (string $state) {
     $this->freezeTime();
     extract(teacherListScenario(match ($state) {
         'none' => null, 'future', 'expired', 'deadline' => 'open', default => $state
@@ -56,8 +56,41 @@ test('assigned teachers remain visible without a currently open evaluation', fun
     }
 
     $this->actingAs($student)->get(route('evaluations.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->has('teachers', 1)->where('teachers.0.id', $teacher->id)->has('teachers.0.evaluations', 0));
+        ->where('evaluationOpen', false)->has('teachers', 0)
+        ->where('nextPeriod', $state === 'future' ? ['name' => $period->name, 'opens_at' => $period->opens_at->toJSON(), 'closes_at' => $period->closes_at->toJSON()] : null));
 })->with(['none', 'draft', 'closed', 'released', 'future', 'expired', 'deadline']);
+
+test('schedule notices show the nearest upcoming semester in the students school year', function (string $status) {
+    $this->freezeTime();
+    extract(teacherListScenario(null));
+    SchoolYear::factory()->create(['name' => '2027-2028']);
+    $nextPeriod = EvaluationPeriod::factory()->create(['name' => 'First semester', 'evaluation_form_id' => $form->id, 'school_year' => '2026-2027', 'status' => $status, 'opens_at' => now()->addDay(), 'closes_at' => now()->addDays(5)]);
+    EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'school_year' => '2026-2027', 'status' => 'open', 'opens_at' => now()->addDays(10), 'closes_at' => now()->addDays(15)]);
+    EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'school_year' => '2027-2028', 'status' => 'open', 'opens_at' => now()->addHour(), 'closes_at' => now()->addDays(5)]);
+
+    $this->actingAs($student)->get(route('evaluations.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('evaluationOpen', false)->has('teachers', 0)
+        ->where('nextPeriod.name', 'First semester')
+        ->where('nextPeriod.opens_at', $nextPeriod->opens_at->toJSON()));
+})->with(['draft', 'open']);
+
+test('evaluations appear at the opening time and take priority over future schedules', function () {
+    $this->freezeTime();
+    extract(teacherListScenario());
+    $period->update(['opens_at' => now()]);
+    EvaluationPeriod::factory()->create(['evaluation_form_id' => $form->id, 'school_year' => '2026-2027', 'status' => 'open', 'opens_at' => now()->addDay(), 'closes_at' => now()->addDays(5)]);
+
+    $this->actingAs($student)->get(route('evaluations.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('evaluationOpen', true)->where('nextPeriod', null)
+        ->has('teachers', 1)->where('teachers.0.evaluations.0.period_id', $period->id));
+});
+
+test('administrators can still monitor assigned teachers while evaluations are closed', function () {
+    extract(teacherListScenario('closed'));
+
+    $this->actingAs($admin)->get(route('evaluations.index', ['student_id' => $student->id]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('adminView', true)->has('teachers', 1)->has('teachers.0.evaluations', 0));
+});
 
 test('teacher lists enforce enrollment and active teacher assignment restrictions', function (string $case) {
     $this->freezeTime();
