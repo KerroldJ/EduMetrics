@@ -22,9 +22,11 @@ Route::get('/', function (Request $request): RedirectResponse {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('users', [UserController::class, 'index'])->name('users.index')->middleware(PermissionMiddleware::using(['users.manage', 'assignments.manage']));
     Route::middleware('can:users.manage')->group(function (): void {
+        Route::patch('users/{user}/enrollment', [UserController::class, 'updateEnrollment'])->name('users.enrollment.update');
         Route::patch('users/{user}/approve', [UserController::class, 'approve'])->name('users.approve');
-        Route::resource('users', UserController::class)->only(['index', 'store', 'update']);
+        Route::resource('users', UserController::class)->only(['store', 'update']);
     });
     Route::resource('school-years', SchoolYearController::class)->only(['store', 'update', 'destroy'])->middleware('can:strands.manage');
     Route::resource('sections', SectionController::class)->only(['store', 'update', 'destroy'])->middleware('can:strands.manage');

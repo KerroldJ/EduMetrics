@@ -7,9 +7,6 @@ use App\Http\Requests\Admin\SaveStrandRequest;
 use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Strand;
-use App\Models\TeacherAssignment;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,38 +15,23 @@ use Inertia\Response;
 
 class StrandController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $filters = $request->validate(['tab' => ['nullable', Rule::in(['strands', 'sections', 'school-years', 'assignments'])]]);
-        $canManageStrands = $request->user()->can('strands.manage');
-        $canManageAssignments = $request->user()->can('assignments.manage');
-        $availableTabs = [
-            ...($canManageStrands ? ['school-years', 'strands', 'sections'] : []),
-            ...($canManageAssignments ? ['assignments'] : []),
-        ];
-        $activeTab = $filters['tab'] ?? ($availableTabs[0] ?? null);
-        abort_unless(in_array($activeTab, $availableTabs, true), 403);
+        if (($filters['tab'] ?? null) === 'assignments' || ! $request->user()->can('strands.manage')) {
+            abort_unless($request->user()->can('assignments.manage'), 403);
 
-        $props = ['activeTab' => $activeTab, 'availableTabs' => $availableTabs];
-        if ($canManageStrands) {
-            $props += [
-                'strands' => Strand::withCount('assignments')->orderBy('code')->get(),
-                'sections' => Section::withCount(['users', 'assignments'])->orderBy('name')->get(),
-                'schoolYears' => SchoolYear::withCount(['users', 'assignments', 'periods'])->orderByDesc('name')->get(),
-            ];
+            return to_route('users.index');
         }
-        if ($canManageAssignments) {
-            $props += [
-                'assignments' => TeacherAssignment::with(['teacher:id,name', 'strand:id,name,code'])
-                    ->orderByDesc('id')->paginate(20)->withQueryString()->appends(['tab' => 'assignments']),
-                'assignmentOptions' => [
-                    'teachers' => User::where('is_active', true)->whereHas('roles', fn (Builder $query): Builder => $query->where('name', 'Teacher'))->orderBy('name')->get(['id', 'name']),
-                    'strands' => Strand::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
-                    'sections' => Section::orderBy('name')->get(['id', 'name']),
-                    'schoolYears' => SchoolYear::orderByDesc('name')->get(['id', 'name']),
-                ],
-            ];
-        }
+        $availableTabs = ['school-years', 'strands', 'sections'];
+        $activeTab = $filters['tab'] ?? 'school-years';
+        $props = [
+            'activeTab' => $activeTab,
+            'availableTabs' => $availableTabs,
+            'strands' => Strand::withCount('assignments')->orderBy('code')->get(),
+            'sections' => Section::withCount(['users', 'assignments'])->orderBy('name')->get(),
+            'schoolYears' => SchoolYear::withCount(['users', 'assignments', 'periods'])->orderByDesc('name')->get(),
+        ];
 
         return Inertia::render('admin/Strands', $props);
     }

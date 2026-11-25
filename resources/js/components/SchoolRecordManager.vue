@@ -25,6 +25,7 @@ const props = defineProps<{
     initialSearch?: string;
     singleColumn?: boolean;
     profilePhoto?: boolean;
+    readOnly?: boolean;
 }>();
 const initial = Object.fromEntries(
     props.fields.map((field) => [
@@ -145,6 +146,7 @@ function search() {
                 on this page
             </p>
             <SchoolFormDialog
+                v-if="!readOnly"
                 v-model:open="dialogOpen"
                 :title="formTitle"
                 :description="
@@ -342,6 +344,7 @@ function search() {
                         <td>
                             <div class="flex flex-wrap gap-2">
                                 <Button
+                                    v-if="!readOnly"
                                     size="sm"
                                     variant="outline"
                                     @click="edit(record)"
@@ -355,8 +358,13 @@ function search() {
                             :colspan="columns.length + 1"
                             class="py-10 text-center text-slate-500"
                         >
-                            No records yet. Select New {{ noun }} to add your
-                            first record.
+                            <template v-if="readOnly"
+                                >No matching records.</template
+                            >
+                            <template v-else
+                                >No records yet. Select New {{ noun }} to add
+                                your first record.</template
+                            >
                         </td>
                     </tr>
                 </tbody>

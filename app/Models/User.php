@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -37,6 +38,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $section
  * @property string|null $school_id
  * @property string|null $mobile
+ * @property Carbon|CarbonImmutable|null $enrollment_started_at
  * @property string|null $avatar_path
  * @property-read string|null $avatar
  */
@@ -65,7 +67,20 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_active' => 'boolean',
             'is_approved' => 'boolean',
             'grade_level' => 'integer',
+            'enrollment_started_at' => 'datetime',
         ];
+    }
+
+    /** @return HasMany<TeacherAssignment, $this> */
+    public function teacherAssignments(): HasMany
+    {
+        return $this->hasMany(TeacherAssignment::class, 'teacher_id');
+    }
+
+    /** @return HasMany<StudentAssignmentHistory, $this> */
+    public function studentAssignmentHistory(): HasMany
+    {
+        return $this->hasMany(StudentAssignmentHistory::class, 'student_id');
     }
 
     /** @return BelongsTo<Strand, $this> */

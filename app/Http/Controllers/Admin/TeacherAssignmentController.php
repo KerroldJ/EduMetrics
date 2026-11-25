@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveTeacherAssignmentRequest;
-use App\Models\Evaluation;
 use App\Models\TeacherAssignment;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -16,36 +15,56 @@ class TeacherAssignmentController extends Controller
 {
     public function index(Request $request): RedirectResponse
     {
-        return to_route('strands.index', [...$request->query(), 'tab' => 'assignments']);
+        return to_route('users.index', $request->query());
     }
 
     public function store(SaveTeacherAssignmentRequest $request): RedirectResponse
     {
         $this->save($request);
 
-        return to_route('strands.index', ['tab' => 'assignments'])->with('success', 'Teacher assigned.');
+        return redirect()->back(fallback: route('users.index'))->with('success', 'Teacher assigned.');
     }
 
     public function update(SaveTeacherAssignmentRequest $request, TeacherAssignment $assignment): RedirectResponse
     {
         $this->save($request, $assignment);
 
-        return to_route('strands.index', ['tab' => 'assignments'])->with('success', 'Assignment updated.');
+        return redirect()->back(fallback: route('users.index'))->with('success', 'Assignment updated.');
     }
 
     private function save(SaveTeacherAssignmentRequest $request, ?TeacherAssignment $assignment = null): void
     {
         DB::transaction(function () use ($request, $assignment): void {
-            $teacher = User::whereKey($request->integer('teacher_id'))->sharedLock()->firstOrFail();
+            if ($assignment) {
+                $assignment = TeacherAssignment::whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+                if (! $assignment->is_active) {
+                    throw ValidationException::withMessages(['assignment' => 'Past assignments cannot be changed. Create a new assignment instead.']);
+                }
+                if ((int) $assignment->teacher_id !== $request->integer('teacher_id')) {
+                    throw ValidationException::withMessages(['teacher_id' => 'Create a separate assignment for another teacher.']);
+                }
+            }
+            $teacher = User::whereKey($request->integer('teacher_id'))->lockForUpdate()->firstOrFail();
             if (! $teacher->hasRole('Teacher') || ! $teacher->is_active) {
                 throw ValidationException::withMessages(['teacher_id' => 'Choose an active Teacher account.']);
-            } if ($assignment) {
-                $assignment = TeacherAssignment::whereKey($assignment->id)->lockForUpdate()->firstOrFail();
-                $hasResponses = Evaluation::where('teacher_assignment_id', $assignment->id)->exists();
-                if ($hasResponses && collect($request->safe()->except('is_active'))->contains(fn ($value, $key): bool => (string) $assignment->getAttribute($key) !== (string) $value)) {
-                    throw ValidationException::withMessages(['assignment' => 'This assignment has submitted evaluations. Deactivate it and create a new assignment instead.']);
-                }
-            } ($assignment ?? new TeacherAssignment)->fill($request->validated())->save();
+            }
+            if ($request->boolean('is_active') && TeacherAssignment::where('teacher_id', $teacher->id)
+                ->where('id', '!=', $assignment?->id ?? 0)
+                ->where('is_active', true)
+                ->where('strand_id', $request->integer('strand_id'))
+                ->where('school_year', $request->validated('school_year'))
+                ->where('grade_level', $request->validated('grade_level'))
+                ->where('section', $request->validated('section'))->exists()) {
+                throw ValidationException::withMessages(['assignment' => 'This teacher already has an active assignment for this strand, school year, grade, and section.']);
+            }
+            $changed = $assignment && collect($request->safe()->except('is_active'))->contains(fn ($value, $key): bool => (string) $assignment->getAttribute($key) !== (string) $value);
+            if ($changed) {
+                $assignment->update(['is_active' => false, 'ended_at' => now()]);
+                $assignment = null;
+            }
+            $data = $request->validated();
+            $data['ended_at'] = $request->boolean('is_active') ? null : ($assignment?->ended_at ?? now());
+            ($assignment ?? new TeacherAssignment)->fill($data)->save();
         });
     }
 
@@ -54,12 +73,12 @@ class TeacherAssignmentController extends Controller
         $request->validate(['is_active' => ['required', 'boolean']]);
         DB::transaction(function () use ($request, $assignment): void {
             $assignment = TeacherAssignment::whereKey($assignment->id)->lockForUpdate()->firstOrFail();
-            if ($request->boolean('is_active') && (! $assignment->teacher->is_active || ! $assignment->teacher->hasRole('Teacher') || ! $assignment->strand->is_active)) {
-                throw ValidationException::withMessages(['assignment' => 'Reactivate the teacher and strand before reactivating this assignment.']);
+            if ($request->boolean('is_active') && ! $assignment->is_active) {
+                throw ValidationException::withMessages(['assignment' => 'Past assignments cannot be reactivated. Create a new assignment instead.']);
             }
-            $assignment->update(['is_active' => $request->boolean('is_active')]);
+            $assignment->update(['is_active' => $request->boolean('is_active'), 'ended_at' => $request->boolean('is_active') ? null : ($assignment->ended_at ?? now())]);
         });
 
-        return to_route('strands.index', ['tab' => 'assignments'])->with('success', 'Assignment status updated.');
+        return redirect()->back(fallback: route('users.index'))->with('success', 'Assignment status updated.');
     }
 }

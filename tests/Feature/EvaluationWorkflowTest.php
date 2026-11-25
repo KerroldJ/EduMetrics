@@ -108,7 +108,7 @@ test('administrators can configure forms assignments and periods through real en
     expect($period->status)->toBe('draft');
     $this->actingAs($admin)->post(route('periods.transition', $period), ['action' => 'open'])->assertSessionHasNoErrors();
     expect($period->fresh()->isOpen())->toBeTrue();
-    $this->actingAs($admin)->get(route('strands.index', ['tab' => 'assignments']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('activeTab', 'assignments')->has('assignments.data', 1));
+    $this->actingAs($admin)->get(route('users.index', ['q' => $teacher->email]))->assertOk()->assertInertia(fn (Assert $page) => $page->has('users.data.0.assignments', 1));
     foreach (['users.index', 'strands.index', 'forms.index', 'periods.index', 'reports.index'] as $route) {
         $this->actingAs($admin)->get(route($route))->assertOk();
     }
@@ -244,3 +244,19 @@ test('evaluation portals require a signed in account with the relevant access', 
         $this->get($url)->assertForbidden();
     }
 });
+
+test('changing student enrollment through Assign preserves previous evaluations and their original context', function (string $action) {
+    $this->freezeTime();
+    extract(evaluationScenario());
+    $this->actingAs($student)->post(route('evaluations.store', $period), ['assignment_id' => $assignment->id, 'ratings' => [$first->id => 4, $second->id => 3], 'comment' => 'Original feedback'])->assertSessionHasNoErrors();
+    $original = Evaluation::firstOrFail()->getRawOriginal();
+    $newStrand = Strand::factory()->create();
+    Section::factory()->create(['name' => 'B']);
+
+    $this->actingAs($admin)->patch(route('users.enrollment.update', $student), ['action' => $action, 'strand_id' => $newStrand->id, 'school_year' => '2026-2027', 'grade_level' => 12, 'section' => 'B'])->assertSessionHasNoErrors();
+
+    expect(Evaluation::firstOrFail()->getRawOriginal())->toBe($original);
+    $this->assertDatabaseCount('evaluation_responses', 2);
+    $this->assertDatabaseHas('users', ['id' => $student->id, 'strand_id' => $newStrand->id, 'grade_level' => 12, 'section' => 'B']);
+    $this->actingAs($student->fresh())->get(route('evaluations.create', ['period' => $period->id, 'assignment' => $assignment->id]))->assertForbidden();
+})->with(['move', 'correct']);

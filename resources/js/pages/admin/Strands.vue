@@ -2,7 +2,6 @@
 import { router } from '@inertiajs/vue3';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import { ref } from 'vue';
-import AssignmentManager from '@/components/AssignmentManager.vue';
 import FormErrors from '@/components/FormErrors.vue';
 import SchoolPage from '@/components/SchoolPage.vue';
 import SchoolRecordManager from '@/components/SchoolRecordManager.vue';
@@ -19,7 +18,7 @@ import {
     update as updateSchoolYear,
     destroy as destroySchoolYear,
 } from '@/routes/school-years';
-import type { Field, PageLink, RecordData } from '@/types/school';
+import type { Field, RecordData } from '@/types/school';
 
 defineOptions({
     layout: {
@@ -30,7 +29,7 @@ defineOptions({
         ],
     },
 });
-type ConfigurationTab = 'strands' | 'sections' | 'school-years' | 'assignments';
+type ConfigurationTab = 'strands' | 'sections' | 'school-years';
 
 defineProps<{
     strands?: RecordData[];
@@ -38,19 +37,6 @@ defineProps<{
     schoolYears?: RecordData[];
     activeTab: ConfigurationTab;
     availableTabs: ConfigurationTab[];
-    assignments?: {
-        data: (RecordData & {
-            teacher: { name: string };
-            strand: { code: string };
-        })[];
-        links: PageLink[];
-    };
-    assignmentOptions?: {
-        teachers: { id: number; name: string }[];
-        strands: { id: number; code: string; name: string }[];
-        sections: { id: number; name: string }[];
-        schoolYears: { id: number; name: string }[];
-    };
 }>();
 const fields: Field[] = [
     {
@@ -81,12 +67,7 @@ const schoolYearFields: Field[] = [
 const deleteErrors = ref<Record<string, string>>({});
 const deleting = ref(false);
 function changeTab(value: string | number) {
-    if (
-        value !== 'strands' &&
-        value !== 'sections' &&
-        value !== 'school-years' &&
-        value !== 'assignments'
-    )
+    if (value !== 'strands' && value !== 'sections' && value !== 'school-years')
         return;
     deleteErrors.value = {};
     router.get(
@@ -118,7 +99,7 @@ function deleteRecord(record: RecordData, noun: string, url: string) {
 <template>
     <SchoolPage
         title="Configuration"
-        description="Manage school years, strands, sections, and teacher assignments for student enrollment and evaluation periods."
+        description="Manage school years, strands, and sections for student enrollment and evaluation periods."
     >
         <TabsRoot
             :model-value="activeTab"
@@ -146,12 +127,6 @@ function deleteRecord(record: RecordData, noun: string, url: string) {
                     value="sections"
                     class="border-b-2 border-transparent px-1 py-3 text-sm font-medium text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=active]:border-blue-700 data-[state=active]:text-blue-800 dark:data-[state=active]:text-blue-300"
                     >Sections</TabsTrigger
-                >
-                <TabsTrigger
-                    v-if="availableTabs.includes('assignments')"
-                    value="assignments"
-                    class="border-b-2 border-transparent px-1 py-3 text-sm font-medium text-slate-500 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=active]:border-blue-700 data-[state=active]:text-blue-800 dark:data-[state=active]:text-blue-300"
-                    >Assignments</TabsTrigger
                 >
             </TabsList>
             <TabsContent
@@ -258,20 +233,6 @@ function deleteRecord(record: RecordData, noun: string, url: string) {
                         >
                     </template>
                 </SchoolRecordManager>
-            </TabsContent>
-            <TabsContent
-                v-if="
-                    assignments &&
-                    assignmentOptions &&
-                    availableTabs.includes('assignments')
-                "
-                value="assignments"
-                class="outline-none"
-            >
-                <AssignmentManager
-                    :assignments="assignments"
-                    v-bind="assignmentOptions"
-                />
             </TabsContent>
         </TabsRoot>
     </SchoolPage>

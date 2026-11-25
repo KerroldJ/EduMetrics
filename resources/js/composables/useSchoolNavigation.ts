@@ -111,16 +111,16 @@ export function useSchoolNavigationGroups() {
                             title: 'Configuration',
                             href: strands(),
                             icon: School,
-                            anyPermissions: [
-                                'strands.manage',
-                                'assignments.manage',
-                            ],
+                            permission: 'strands.manage',
                         },
                         {
                             title: 'User Management',
                             href: users(),
                             icon: Users,
-                            permission: 'users.manage',
+                            anyPermissions: [
+                                'users.manage',
+                                'assignments.manage',
+                            ],
                         },
                         {
                             title: 'Reports and results',

@@ -37,7 +37,7 @@ test('assigning a missing student school year makes matching open evaluations av
     $this->actingAs($student)->get(route('evaluations.index'))->assertInertia(fn (Assert $page) => $page->where('enrollment.school_year', null)->has('teachers', 0));
     $this->get(route('evaluations.create', ['period' => $period, 'assignment' => $assignment]))->assertForbidden();
 
-    $this->actingAs($admin)->put(route('users.update', $student), ['name' => $student->name, 'email' => $student->email, 'role' => 'Student', 'is_active' => true, 'strand_id' => $strand->id, 'school_year' => '2026-2027', 'grade_level' => 11, 'section' => 'A'])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->patch(route('users.enrollment.update', $student), ['strand_id' => $strand->id, 'school_year' => '2026-2027', 'grade_level' => 11, 'section' => 'A'])->assertSessionHasNoErrors();
 
     expect($student->fresh()->school_year)->toBe('2026-2027');
     $this->actingAs($student->fresh())->get(route('evaluations.index'))->assertOk()->assertInertia(fn (Assert $page) => $page

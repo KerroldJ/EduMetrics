@@ -2,6 +2,12 @@
 import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import SchoolPage from '@/components/SchoolPage.vue';
+import TeacherAssignmentDialog from '@/components/TeacherAssignmentDialog.vue';
+import StudentAssignmentDialog from '@/components/StudentAssignmentDialog.vue';
+import type {
+    TeacherAssignmentRecord,
+    StudentAssignmentHistoryRecord,
+} from '@/types/assignments';
 import SchoolRecordManager from '@/components/SchoolRecordManager.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
@@ -18,7 +24,15 @@ defineOptions({
     },
 });
 const props = defineProps<{
-    users: { data: RecordData[]; links: PageLink[] };
+    users: {
+        data: (RecordData & {
+            assignments?: TeacherAssignmentRecord[];
+            student_assignment_history?: StudentAssignmentHistoryRecord[];
+        })[];
+        links: PageLink[];
+    };
+    canManageUsers: boolean;
+    canManageAssignments: boolean;
     strands: { id: number; name: string; code: string }[];
     filters: { q?: string };
     sections: { id: number; name: string }[];
@@ -30,16 +44,41 @@ const records = computed(() =>
     props.users.data.map((user) => ({
         ...user,
         approval_status: user.is_approved ? 'Approved' : 'Pending',
-        enrollment: [
-            props.strands.find((strand) => strand.id === user.strand_id)?.code,
-            user.grade_level ? `Grade ${user.grade_level}` : null,
-            user.section,
-            user.school_year,
-        ]
-            .filter(Boolean)
-            .join(' · '),
+        enrollment:
+            user.role === 'Teacher' && user.assignments
+                ? user.assignments
+                      .filter((assignment) => assignment.is_active)
+                      .map((assignment) =>
+                          [
+                              assignment.strand.code,
+                              assignment.section ?? 'All sections',
+                              assignment.school_year,
+                          ].join(' · '),
+                      )
+                      .join('; ')
+                : [
+                      props.strands.find(
+                          (strand) => strand.id === user.strand_id,
+                      )?.code,
+                      user.grade_level ? `Grade ${user.grade_level}` : null,
+                      user.section,
+                      user.school_year,
+                  ]
+                      .filter(Boolean)
+                      .join(' · '),
     })),
 );
+
+function assignmentsFor(id: number): TeacherAssignmentRecord[] {
+    return props.users.data.find((user) => user.id === id)?.assignments ?? [];
+}
+
+function studentHistoryFor(id: number): StudentAssignmentHistoryRecord[] {
+    return (
+        props.users.data.find((user) => user.id === id)
+            ?.student_assignment_history ?? []
+    );
+}
 
 function approveUser(id: number) {
     if (approval.processing) {
@@ -75,45 +114,6 @@ const fields = computed<Field[]>(() => [
         hint: 'Philippine format: +639171234567.',
     },
     {
-        key: 'strand_id',
-        label: 'Strand',
-        type: 'select',
-        options: props.strands.map((strand) => ({
-            value: strand.id,
-            label: strand.code + ' — ' + strand.name,
-        })),
-    },
-    {
-        key: 'school_year',
-        label: 'School year',
-        type: 'select',
-        options: props.schoolYears.map((year) => ({
-            value: year.name,
-            label: year.name,
-        })),
-        hint: 'Evaluations are shown only for the selected school year. Manage years in Configuration.',
-    },
-    {
-        key: 'grade_level',
-        label: 'Grade level',
-        type: 'select',
-        visibleWhen: { key: 'role', value: 'Student' },
-        options: [
-            { value: 11, label: 'Grade 11' },
-            { value: 12, label: 'Grade 12' },
-        ],
-    },
-    {
-        key: 'section',
-        label: 'Section',
-        type: 'select',
-        options: props.sections.map((section) => ({
-            value: section.name,
-            label: section.name,
-        })),
-        hint: 'Manage available sections in Configuration.',
-    },
-    {
         key: 'password',
         label: 'Password',
         type: 'password',
@@ -145,6 +145,7 @@ const fields = computed<Field[]>(() => [
         description="Review pending registrations, approve school accounts, and manage access and enrollment."
         ><SchoolRecordManager
             :fields="fields"
+            :read-only="!canManageUsers"
             :records="records"
             :links="users.links"
             :columns="[
@@ -165,7 +166,7 @@ const fields = computed<Field[]>(() => [
         >
             <template #actions="{ record }">
                 <Button
-                    v-if="!record.is_approved"
+                    v-if="canManageUsers && !record.is_approved"
                     size="sm"
                     :disabled="approval.processing"
                     :aria-label="`Approve ${record.name}`"
@@ -177,6 +178,24 @@ const fields = computed<Field[]>(() => [
                             : 'Approve'
                     }}
                 </Button>
+                <StudentAssignmentDialog
+                    v-if="canManageUsers && record.role === 'Student'"
+                    :student="record"
+                    :history="studentHistoryFor(record.id)"
+                    :strands="strands"
+                    :sections="sections"
+                    :school-years="schoolYears"
+                />
+                <TeacherAssignmentDialog
+                    v-if="canManageAssignments && record.role === 'Teacher'"
+                    :teacher-id="record.id"
+                    :teacher-name="String(record.name)"
+                    :teacher-active="Boolean(record.is_active)"
+                    :assignments="assignmentsFor(record.id)"
+                    :strands="strands"
+                    :sections="sections"
+                    :school-years="schoolYears"
+                />
             </template>
         </SchoolRecordManager>
     </SchoolPage>

@@ -82,7 +82,7 @@ test('teacher assignments use the managed section list and allow all sections', 
     $section = Section::factory()->create();
     $data = ['teacher_id' => $teacher->id, 'strand_id' => $strand->id, 'school_year' => '2026-2027', 'section' => 'Unknown', 'is_active' => true];
 
-    $this->actingAs($admin)->get(route('strands.index', ['tab' => 'assignments']))->assertInertia(fn (Assert $page) => $page->where('assignmentOptions.sections.0.name', $section->name));
+    $this->actingAs($admin)->get(route('users.index'))->assertInertia(fn (Assert $page) => $page->where('sections.0.name', $section->name));
     $this->post(route('assignments.store'), $data)->assertSessionHasErrors('section');
     $this->assertDatabaseCount('teacher_assignments', 0);
     $this->post(route('assignments.store'), [...$data, 'section' => $section->name])->assertSessionHasNoErrors();

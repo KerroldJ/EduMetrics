@@ -63,7 +63,7 @@ test('teacher assignments only accept school years from the managed dropdown', f
     $strand = Strand::factory()->create();
     $data = ['teacher_id' => $teacher->id, 'strand_id' => $strand->id, 'school_year' => '2030-2031', 'is_active' => true];
 
-    $this->actingAs($admin)->get(route('strands.index', ['tab' => 'assignments']))->assertInertia(fn (Assert $page) => $page->where('assignmentOptions.schoolYears.0.name', '2026-2027'));
+    $this->actingAs($admin)->get(route('users.index'))->assertInertia(fn (Assert $page) => $page->where('schoolYears.0.name', '2026-2027'));
     $this->post(route('assignments.store'), $data)->assertSessionHasErrors('school_year');
     $this->assertDatabaseCount('teacher_assignments', 0);
     $this->post(route('assignments.store'), [...$data, 'school_year' => $year->name])->assertSessionHasNoErrors();
