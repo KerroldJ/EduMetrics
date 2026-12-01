@@ -107,6 +107,7 @@ function confirmSubmission() {
             assignment.teacher
         "
         :description="period.name + ' · ' + form.name + ' · v' + form.version"
+        content-class="max-w-3xl"
         ><template #actions
             ><Button variant="outline" as-child
                 ><Link
@@ -130,10 +131,7 @@ function confirmSubmission() {
             {{ selectedStudent.name }}. Only the student can submit this
             evaluation.
         </p>
-        <form
-            class="mx-auto grid w-full max-w-3xl gap-5"
-            @submit.prevent="requestSubmission"
-        >
+        <form class="grid w-full gap-5" @submit.prevent="requestSubmission">
             <section class="school-panel">
                 <h2 class="font-semibold">Before you begin</h2>
                 <p

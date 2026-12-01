@@ -6,7 +6,7 @@ const page = usePage();
 </script>
 <template>
     <div
-        class="min-h-full flex-1 bg-[#f5f8fc] p-4 text-slate-900 sm:p-6 lg:p-8 dark:bg-slate-950 dark:text-slate-100"
+        class="min-h-full flex-1 bg-[#f5f8fc] px-4 pt-5 pb-10 text-slate-900 sm:px-6 sm:pt-6 sm:pb-12 lg:px-8 dark:bg-slate-950 dark:text-slate-100"
     >
         <Head :title="title" />
         <div

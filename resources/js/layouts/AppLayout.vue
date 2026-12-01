@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
 import AppLogo from '@/components/AppLogo.vue';
 import StudentProfileMenu from '@/components/StudentProfileMenu.vue';
 import { Toaster } from '@/components/ui/sonner';
 import { useStudentView } from '@/composables/useSchoolNavigation';
-import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
+import AppLayout from '@/layouts/app/AppHeaderLayout.vue';
+import { index as evaluations } from '@/routes/evaluations';
 import type { BreadcrumbItem } from '@/types';
 
 const { breadcrumbs = [] } = defineProps<{
@@ -15,19 +17,27 @@ const studentView = useStudentView();
 <template>
     <div
         v-if="studentView"
-        class="flex min-h-svh flex-col bg-[#f5f8fc] text-slate-900 dark:bg-slate-950 dark:text-slate-100"
+        class="flex min-h-svh w-full flex-col bg-[#f5f8fc] text-slate-900 dark:bg-slate-950 dark:text-slate-100"
     >
         <header
-            class="border-b bg-white px-4 py-4 sm:px-6 dark:border-slate-800 dark:bg-slate-900"
+            class="pointer-events-none sticky top-0 z-30 w-full px-4 pt-3 sm:px-6 lg:px-8 print:hidden"
         >
             <div
-                class="mx-auto flex max-w-7xl items-center justify-between gap-4"
+                class="pointer-events-auto mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/85 px-3 shadow-lg ring-1 shadow-slate-900/5 ring-slate-900/5 backdrop-blur-md sm:px-4 dark:border-slate-800/80 dark:bg-slate-900/85 dark:shadow-black/30 dark:ring-white/5"
             >
-                <div class="w-36"><AppLogo /></div>
+                <Link
+                    :href="evaluations()"
+                    aria-label="EduMetric evaluations"
+                    class="flex shrink-0 items-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                    <AppLogo />
+                </Link>
                 <StudentProfileMenu />
             </div>
         </header>
-        <main class="flex flex-1 flex-col"><slot /></main>
+        <main class="flex min-w-0 flex-1 flex-col overflow-x-clip">
+            <slot />
+        </main>
         <Toaster />
     </div>
     <AppLayout v-else :breadcrumbs="breadcrumbs"><slot /></AppLayout>

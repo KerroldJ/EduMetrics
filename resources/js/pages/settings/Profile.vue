@@ -80,14 +80,14 @@ function submit() {
     <SchoolPage
         :title="studentView ? 'Account settings' : 'Update profile'"
         description="Manage your profile picture, contact information, and password."
-        :content-class="studentView ? 'max-w-3xl' : undefined"
+        content-class="max-w-3xl"
     >
         <template v-if="studentView" #actions>
             <Button variant="outline" as-child>
                 <Link :href="evaluations()">Back to evaluations</Link>
             </Button>
         </template>
-        <form class="school-panel w-full max-w-3xl" @submit.prevent="submit">
+        <form class="school-panel w-full" @submit.prevent="submit">
             <FormErrors :errors="form.errors" />
             <fieldset
                 :disabled="form.processing"
@@ -224,10 +224,7 @@ function submit() {
                 </div>
             </fieldset>
         </form>
-        <form
-            class="school-panel w-full max-w-3xl"
-            @submit.prevent="changePassword"
-        >
+        <form class="school-panel w-full" @submit.prevent="changePassword">
             <fieldset
                 :disabled="passwordForm.processing"
                 class="flex min-w-0 flex-col gap-5"

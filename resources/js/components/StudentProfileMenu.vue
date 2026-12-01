@@ -44,8 +44,8 @@ const page = usePage();
         <DropdownMenuContent
             align="end"
             side="bottom"
-            :side-offset="8"
-            class="w-64 max-w-[calc(100vw-2rem)] rounded-lg"
+            :side-offset="10"
+            class="w-64 max-w-[calc(100vw-2rem)] rounded-xl"
         >
             <DropdownMenuLabel class="p-2 font-normal">
                 <div class="flex min-w-0 items-center gap-2">
