@@ -31,34 +31,6 @@ defineProps<{
             <div
                 class="absolute inset-0 bg-[radial-gradient(#185b94_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_78%_68%_at_50%_50%,#000_32%,transparent_100%)] [background-size:28px_28px] opacity-[0.09] dark:opacity-[0.14]"
             />
-
-            <!-- Delicate orbital rings inspired by the EduMetric logo -->
-            <svg
-                class="absolute top-1/2 left-1/2 h-[760px] w-[1120px] -translate-x-1/2 -translate-y-1/2 opacity-90"
-                viewBox="0 0 1120 760"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-            >
-                <ellipse
-                    cx="560"
-                    cy="380"
-                    rx="490"
-                    ry="220"
-                    transform="rotate(-14 560 380)"
-                    class="stroke-[#185b94]/[0.09] dark:stroke-blue-400/[0.1]"
-                    stroke-width="1.5"
-                />
-                <ellipse
-                    cx="560"
-                    cy="380"
-                    rx="430"
-                    ry="190"
-                    transform="rotate(11 560 380)"
-                    class="stroke-[#d9a441]/[0.16] dark:stroke-amber-300/[0.1]"
-                    stroke-width="1.25"
-                    stroke-dasharray="6 8"
-                />
-            </svg>
         </div>
 
         <main class="relative z-10 w-full max-w-[440px]">
@@ -69,32 +41,6 @@ defineProps<{
                 <div
                     class="relative overflow-hidden bg-gradient-to-br from-[#0e2948] via-[#133863] to-[#1a4c82] px-6 py-5 text-white sm:px-8"
                 >
-                    <svg
-                        class="pointer-events-none absolute -top-10 -right-12 h-40 w-56 opacity-25"
-                        viewBox="0 0 220 160"
-                        fill="none"
-                        aria-hidden="true"
-                    >
-                        <ellipse
-                            cx="130"
-                            cy="80"
-                            rx="96"
-                            ry="42"
-                            transform="rotate(-18 130 80)"
-                            stroke="#e4b968"
-                            stroke-width="1.5"
-                        />
-                        <ellipse
-                            cx="130"
-                            cy="80"
-                            rx="72"
-                            ry="30"
-                            transform="rotate(-18 130 80)"
-                            stroke="#93c5fd"
-                            stroke-width="1"
-                        />
-                    </svg>
-
                     <div
                         class="relative flex items-center justify-between gap-4"
                     >
