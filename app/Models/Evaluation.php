@@ -48,7 +48,7 @@ class Evaluation extends Model
             ->when($releasedOnly, fn ($query) => $query->whereHas('period', fn ($query) => $query->where('status', 'released')))
             ->with(['teacher:id,name', 'period.form.criteria'])->groupBy('teacher_id', 'evaluation_period_id')->orderByDesc('evaluation_period_id')->orderBy('teacher_id');
 
-        $rows = $query->get()->filter(fn (self $row): bool => ! $releasedOnly || (int) $row->getAttribute('response_count') >= $row->period->minimum_responses);
+        $rows = $query->get();
         $detail = $includeDetails || $releasedOnly || ($periodId && $teacherId);
         $averages = collect();
         $feedback = collect();

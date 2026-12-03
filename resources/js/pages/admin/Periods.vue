@@ -6,13 +6,33 @@ import {
     Calendar,
     CheckCircle2,
     Clock,
+    Lock,
+    MoreHorizontal,
+    Pencil,
+    Play,
     Plus,
     Search,
+    Send,
 } from '@lucide/vue';
 import SchoolFormDialog from '@/components/SchoolFormDialog.vue';
 import SchoolPage from '@/components/SchoolPage.vue';
 import FormErrors from '@/components/FormErrors.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Spinner } from '@/components/ui/spinner';
 import { dashboard } from '@/routes';
 import { index, store, update, transition } from '@/routes/periods';
 import { index as templateIndex } from '@/routes/forms';
@@ -55,6 +75,8 @@ const props = defineProps<{
 }>();
 const editing = ref<number | null>(null);
 const dialogOpen = ref(false);
+const releaseDialogOpen = ref(false);
+const releaseCandidate = ref<Period | null>(null);
 const busy = ref(false);
 const transitionErrors = ref<Record<string, string>>({});
 
@@ -124,7 +146,7 @@ const form = useForm({
     evaluation_form_id: '' as number | string,
     opens_at: '',
     closes_at: '',
-    minimum_responses: 3,
+    minimum_responses: 1,
 });
 
 watch([opensDate, opensTime], ([d, t]: [string, string]) => {
@@ -227,7 +249,7 @@ function reset() {
     closesDate.value = '';
     closesTime.value = '17:00';
     form.reset();
-    form.minimum_responses = 3;
+    form.minimum_responses = 1;
     form.clearErrors();
 }
 function create() {
@@ -253,7 +275,7 @@ function edit(record: Period) {
         closesDate.value = d;
         closesTime.value = t || '17:00';
     }
-    form.minimum_responses = record.minimum_responses || 3;
+    form.minimum_responses = record.minimum_responses || 1;
     dialogOpen.value = true;
 }
 function submit() {
@@ -266,7 +288,7 @@ function submit() {
         closes_at: data.closes_at
             ? new Date(data.closes_at + '+08:00').toISOString()
             : '',
-        minimum_responses: data.minimum_responses || 3,
+        minimum_responses: data.minimum_responses || 1,
     })).submit(
         editing.value ? 'put' : 'post',
         editing.value ? update.url(editing.value) : store.url(),
@@ -278,14 +300,27 @@ function submit() {
         },
     );
 }
+function requestRelease(record: Period) {
+    releaseCandidate.value = record;
+    releaseDialogOpen.value = true;
+}
+function updateReleaseDialog(open: boolean) {
+    if (!open && busy.value) return;
+    releaseDialogOpen.value = open;
+    if (!open) {
+        releaseCandidate.value = null;
+    }
+}
+function preventDismissWhileBusy(event: Event) {
+    if (busy.value) {
+        event.preventDefault();
+    }
+}
+function confirmRelease() {
+    if (!releaseCandidate.value || busy.value) return;
+    change(releaseCandidate.value, 'release');
+}
 function change(record: Period, action: string) {
-    if (
-        action === 'release' &&
-        !window.confirm(
-            'Release these results to teachers? This period will remain locked.',
-        )
-    )
-        return;
     transitionErrors.value = {};
     busy.value = true;
     router.post(
@@ -293,8 +328,18 @@ function change(record: Period, action: string) {
         { action },
         {
             preserveScroll: true,
+            onSuccess: () => {
+                if (action === 'release') {
+                    releaseDialogOpen.value = false;
+                    releaseCandidate.value = null;
+                }
+            },
             onError: (errors) => {
                 transitionErrors.value = errors;
+                if (action === 'release') {
+                    releaseDialogOpen.value = false;
+                    releaseCandidate.value = null;
+                }
             },
             onFinish: () => {
                 busy.value = false;
@@ -647,7 +692,6 @@ function statusBadgeClass(status: string) {
                             <th scope="col">Template</th>
                             <th scope="col">Opens (PHT)</th>
                             <th scope="col">Closes (PHT)</th>
-                            <th scope="col">Evaluations</th>
                             <th scope="col">Status</th>
                             <th scope="col" class="text-right">Actions</th>
                         </tr>
@@ -712,16 +756,6 @@ function statusBadgeClass(status: string) {
                             </td>
                             <td class="whitespace-nowrap">
                                 <span
-                                    class="font-semibold text-slate-900 dark:text-slate-100"
-                                >
-                                    {{ record.evaluations_count }}
-                                </span>
-                                <span class="block text-[11px] text-slate-500">
-                                    min. {{ record.minimum_responses }}
-                                </span>
-                            </td>
-                            <td class="whitespace-nowrap">
-                                <span
                                     :class="[
                                         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium capitalize',
                                         statusBadgeClass(record.status),
@@ -735,56 +769,87 @@ function statusBadgeClass(status: string) {
                                 </span>
                             </td>
                             <td class="text-right whitespace-nowrap">
-                                <div
-                                    class="flex items-center justify-end gap-2"
-                                >
-                                    <Button
-                                        v-if="record.status === 'draft'"
-                                        variant="outline"
-                                        size="sm"
-                                        @click="edit(record)"
-                                    >
-                                        Edit draft
-                                    </Button>
-                                    <Button
-                                        v-if="record.status === 'draft'"
-                                        size="sm"
-                                        class="bg-[#185b94] text-white hover:bg-[#104675]"
-                                        :disabled="busy || !record.form"
-                                        :title="
-                                            !record.form
-                                                ? 'Assign an evaluation template before opening this period'
-                                                : undefined
-                                        "
-                                        @click="change(record, 'open')"
-                                    >
-                                        Open evaluation
-                                    </Button>
-                                    <Button
-                                        v-if="record.status === 'open'"
-                                        variant="outline"
-                                        size="sm"
-                                        :disabled="busy"
-                                        @click="change(record, 'close')"
-                                    >
-                                        Close evaluation
-                                    </Button>
-                                    <Button
-                                        v-if="record.status === 'closed'"
-                                        size="sm"
-                                        class="bg-[#185b94] text-white hover:bg-[#104675]"
-                                        :disabled="busy"
-                                        @click="change(record, 'release')"
-                                    >
-                                        Release results
-                                    </Button>
+                                <div class="flex items-center justify-end">
                                     <span
                                         v-if="record.status === 'released'"
                                         class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
                                     >
-                                        <CheckCircle2 class="size-3.5" />
+                                        <CheckCircle2
+                                            class="size-3.5"
+                                            aria-hidden="true"
+                                        />
                                         Released
                                     </span>
+                                    <DropdownMenu v-else>
+                                        <DropdownMenuTrigger as-child>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                :disabled="busy"
+                                                :aria-label="
+                                                    'Actions for ' + record.name
+                                                "
+                                            >
+                                                <MoreHorizontal
+                                                    class="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent
+                                            align="end"
+                                            class="w-48"
+                                        >
+                                            <DropdownMenuItem
+                                                v-if="record.status === 'draft'"
+                                                @select="edit(record)"
+                                            >
+                                                <Pencil
+                                                    class="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                Edit draft
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                                v-if="record.status === 'draft'"
+                                                :disabled="busy || !record.form"
+                                                @select="change(record, 'open')"
+                                            >
+                                                <Play
+                                                    class="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                Open evaluation
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                                v-if="record.status === 'open'"
+                                                :disabled="busy"
+                                                @select="
+                                                    change(record, 'close')
+                                                "
+                                            >
+                                                <Lock
+                                                    class="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                Close evaluation
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                                v-if="
+                                                    record.status === 'closed'
+                                                "
+                                                :disabled="busy"
+                                                @select="requestRelease(record)"
+                                            >
+                                                <Send
+                                                    class="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                Release results
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </div>
                             </td>
                         </tr>
@@ -797,7 +862,7 @@ function statusBadgeClass(status: string) {
                             "
                         >
                             <td
-                                colspan="8"
+                                colspan="7"
                                 class="py-8 text-center text-slate-500"
                             >
                                 <p class="text-sm">
@@ -816,7 +881,7 @@ function statusBadgeClass(status: string) {
 
                         <!-- Empty state when no periods created yet -->
                         <tr v-if="periods.length === 0">
-                            <td colspan="8" class="py-12 text-center">
+                            <td colspan="7" class="py-12 text-center">
                                 <Calendar
                                     class="mx-auto size-10 text-slate-300 dark:text-slate-600"
                                 />
@@ -845,5 +910,71 @@ function statusBadgeClass(status: string) {
                 </table>
             </div>
         </section>
+
+        <Dialog :open="releaseDialogOpen" @update:open="updateReleaseDialog">
+            <DialogContent
+                :show-close-button="!busy"
+                :aria-busy="busy"
+                class="sm:max-w-md"
+                @escape-key-down="preventDismissWhileBusy"
+                @interact-outside="preventDismissWhileBusy"
+            >
+                <DialogHeader>
+                    <DialogTitle>Release evaluation results?</DialogTitle>
+                    <DialogDescription>
+                        Release results for
+                        <strong
+                            class="font-medium text-slate-900 dark:text-slate-100"
+                        >
+                            {{ releaseCandidate?.name }}
+                        </strong>
+                        <span v-if="releaseCandidate?.school_year">
+                            ({{ releaseCandidate.school_year }})
+                        </span>
+                        to teachers? Once released, this period will remain
+                        permanently locked.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div
+                    v-if="releaseCandidate"
+                    class="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-3 text-xs leading-5 text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300"
+                >
+                    <p
+                        v-if="releaseCandidate.form"
+                        class="font-medium text-slate-800 dark:text-slate-100"
+                    >
+                        {{ releaseCandidate.form.name }} · v{{
+                            releaseCandidate.form.version
+                        }}
+                    </p>
+                    <p class="mt-1">
+                        Teachers will see aggregated averages and anonymous
+                        student feedback once this period is released.
+                    </p>
+                </div>
+
+                <DialogFooter>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="busy"
+                        @click="updateReleaseDialog(false)"
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        type="button"
+                        class="gap-2 bg-[#185b94] text-white hover:bg-[#104675]"
+                        :disabled="busy"
+                        @click="confirmRelease"
+                    >
+                        <Spinner v-if="busy" aria-hidden="true" />
+                        <Send v-else class="size-3.5" aria-hidden="true" />
+                        {{ busy ? 'Releasing…' : 'Release results' }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </SchoolPage>
 </template>

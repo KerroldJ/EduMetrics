@@ -86,11 +86,12 @@ test('forms cannot change after a period uses them', function () {
     expect($form->fresh()->criteria()->count())->toBe(2);
 });
 
-test('minimum response thresholds protect teacher feedback', function () {
+test('released results are visible to teachers even with a single student evaluation', function () {
     extract(evaluationScenario());
     $this->actingAs($student)->post(route('evaluations.store', $period), ['assignment_id' => $assignment->id, 'ratings' => [$first->id => 4, $second->id => 4]])->assertSessionHasNoErrors();
     $period->update(['status' => 'released', 'minimum_responses' => 3]);
-    $this->actingAs($teacher)->get(route('results.index'))->assertInertia(fn (Assert $page) => $page->has('results', 0));
+    $this->actingAs($teacher)->get(route('results.index'))->assertInertia(fn (Assert $page) => $page
+        ->has('results', 1)->where('results.0.count', 1)->where('results.0.score', 4));
 });
 
 test('administrators can configure forms assignments and periods through real endpoints', function () {
@@ -190,14 +191,12 @@ test('administrator questionnaire previews enforce the selected students enrollm
     $this->actingAs($admin)->get(route('evaluations.create', ['period' => $period->id, 'assignment' => $assignment->id, 'student_id' => $student->id]))->assertForbidden();
 });
 
-test('administrator teacher previews match released results and privacy thresholds', function () {
+test('administrator teacher previews match released results', function () {
     extract(evaluationScenario());
     $this->actingAs($student)->post(route('evaluations.store', $period), ['assignment_id' => $assignment->id, 'ratings' => [$first->id => 4, $second->id => 4], 'comment' => 'Helpful feedback'])->assertSessionHasNoErrors();
 
     $this->actingAs($admin)->get(route('results.index', ['teacher_id' => $teacher->id]))->assertOk()->assertInertia(fn (Assert $page) => $page->has('results', 0));
     $period->update(['status' => 'released', 'minimum_responses' => 3]);
-    $this->get(route('results.index', ['teacher_id' => $teacher->id]))->assertOk()->assertInertia(fn (Assert $page) => $page->has('results', 0));
-    $period->update(['minimum_responses' => 1]);
     $this->get(route('results.index', ['teacher_id' => $teacher->id]))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('selectedTeacher.id', $teacher->id)->has('results', 1)->where('results.0.score', 4)->where('results.0.comments.0', 'Helpful feedback')->missing('results.0.student_id'));
     $other = User::factory()->create();

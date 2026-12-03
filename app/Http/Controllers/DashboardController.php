@@ -40,6 +40,7 @@ class DashboardController extends Controller
         $selectedPeriod = null;
         $interval = 'daily';
         $analytics = null;
+        $teacherDashboard = null;
         if ($audience === 'admin') {
             $request->validate(['period_id' => ['nullable', 'integer', Rule::exists('evaluation_periods', 'id')], 'interval' => ['nullable', Rule::in(['daily', 'weekly', 'monthly'])]]);
             $interval = $request->input('interval') ?: 'daily';
@@ -56,10 +57,54 @@ class DashboardController extends Controller
                 'submissionCount' => Evaluation::count(),
             ];
         } elseif ($audience === 'teacher') {
-            $released = Evaluation::where('teacher_id', $user->id)->whereHas('period', fn (Builder $query): Builder => $query->where('status', 'released'))
-                ->select('evaluation_period_id')->selectRaw('COUNT(*) AS response_count')->with('period')->groupBy('evaluation_period_id')->get()
-                ->filter(fn (Evaluation $evaluation): bool => (int) $evaluation->getAttribute('response_count') >= $evaluation->period->minimum_responses)->count();
-            $activity = ['releasedCount' => $released];
+            $summaries = Evaluation::summaries(teacherId: $user->id, releasedOnly: true);
+            $activity = ['releasedCount' => count($summaries)];
+            $assignments = TeacherAssignment::where('teacher_id', $user->id)
+                ->where('is_active', true)
+                ->whereHas('strand', fn (Builder $query): Builder => $query->where('is_active', true))
+                ->with('strand:id,code,name')
+                ->orderByDesc('school_year')
+                ->orderBy('section')
+                ->get(['id', 'strand_id', 'school_year', 'grade_level', 'section'])
+                ->map(fn (TeacherAssignment $assignment): array => [
+                    'id' => (int) $assignment->id,
+                    'strandCode' => $assignment->strand->code,
+                    'strandName' => $assignment->strand->name,
+                    'schoolYear' => $assignment->school_year,
+                    'gradeLevel' => $assignment->grade_level,
+                    'section' => $assignment->section,
+                ])
+                ->values()
+                ->all();
+            $openPeriods = EvaluationPeriod::where('status', 'open')
+                ->where('opens_at', '<=', now())
+                ->where('closes_at', '>', now())
+                ->orderBy('closes_at')
+                ->get(['id', 'name', 'school_year', 'opens_at', 'closes_at'])
+                ->map(fn (EvaluationPeriod $period): array => [
+                    'id' => (int) $period->id,
+                    'name' => $period->name,
+                    'schoolYear' => $period->school_year,
+                    'opensAt' => $period->opens_at->toDateString(),
+                    'closesAt' => $period->closes_at->toDateString(),
+                ])
+                ->values()
+                ->all();
+            $teacherDashboard = [
+                'summaries' => array_map(fn (array $summary): array => [
+                    'periodId' => $summary['period_id'],
+                    'period' => $summary['period'],
+                    'schoolYear' => $summary['school_year'],
+                    'count' => $summary['count'],
+                    'score' => $summary['score'],
+                    'scaleMax' => $summary['scale_max'],
+                    'templateName' => $summary['template_name'],
+                    'criteria' => $summary['criteria'],
+                    'commentCount' => count($summary['comments']),
+                ], $summaries),
+                'assignments' => $assignments,
+                'openPeriods' => $openPeriods,
+            ];
         }
 
         return Inertia::render('Dashboard', [
@@ -67,6 +112,7 @@ class DashboardController extends Controller
             'evaluationPeriods' => $evaluationPeriods,
             'filters' => ['period_id' => $selectedPeriod?->id, 'interval' => $interval],
             'analytics' => $analytics,
+            'teacherDashboard' => $teacherDashboard,
             'activity' => $activity,
             'roleLabel' => $user->getRoleNames()->first() ?? 'Access pending',
             'overview' => $audience === 'admin' ? [

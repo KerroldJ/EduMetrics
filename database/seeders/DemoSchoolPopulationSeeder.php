@@ -83,6 +83,44 @@ class DemoSchoolPopulationSeeder extends Seeder
                     'section' => $assignment->section ?? $sections->random()->name,
                 ], $passwordHash);
             }
+
+            $demoTeacher = User::where('email', 'teacher@edumetric.test')->first();
+            if ($demoTeacher && $demoTeacher->school_year === null && $demoTeacher->strand_id === null) {
+                $defaultStrand = $strands->first();
+                $defaultSection = $sections->first();
+                $demoTeacher->forceFill([
+                    'strand_id' => (int) $defaultStrand->id,
+                    'school_year' => $schoolYear,
+                    'section' => $defaultSection->name,
+                ])->save();
+                if (! TeacherAssignment::where('teacher_id', $demoTeacher->id)->exists()) {
+                    TeacherAssignment::create([
+                        'teacher_id' => $demoTeacher->id,
+                        'strand_id' => (int) $defaultStrand->id,
+                        'school_year' => $schoolYear,
+                        'grade_level' => null,
+                        'section' => $defaultSection->name,
+                        'is_active' => true,
+                    ]);
+                }
+            }
+
+            $demoStudent = User::where('email', 'student@edumetric.test')->first();
+            if ($demoStudent && $demoStudent->school_year === null && $demoStudent->strand_id === null) {
+                $targetAssignment = $demoTeacher
+                    ? TeacherAssignment::where('teacher_id', $demoTeacher->id)->where('school_year', $schoolYear)->where('is_active', true)->first()
+                    : null;
+                $targetAssignment ??= $assignments[0] ?? null;
+
+                if ($targetAssignment) {
+                    $demoStudent->forceFill([
+                        'strand_id' => (int) $targetAssignment->strand_id,
+                        'school_year' => $schoolYear,
+                        'grade_level' => $targetAssignment->grade_level ?? 11,
+                        'section' => $targetAssignment->section ?? $sections->first()->name,
+                    ])->save();
+                }
+            }
         });
     }
 

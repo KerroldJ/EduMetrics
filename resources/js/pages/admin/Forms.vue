@@ -464,12 +464,11 @@ function submit() {
             </div>
             <div
                 v-if="forms.length"
-                class="hidden grid-cols-[minmax(0,1fr)_5rem_7rem_6rem_7rem_7rem] gap-4 border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-xs font-medium text-slate-500 xl:grid dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-400"
+                class="hidden grid-cols-[minmax(0,1fr)_5.5rem_8rem_7.5rem_4.5rem] gap-4 border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-xs font-medium text-slate-500 xl:grid dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-400"
                 aria-hidden="true"
             >
                 <span>Template</span><span>Version</span><span>Questions</span
-                ><span>Usage</span><span>Status</span
-                ><span class="text-right">Actions</span>
+                ><span>Status</span><span class="text-right">Actions</span>
             </div>
             <div
                 v-if="filteredForms.length"
@@ -481,9 +480,9 @@ function submit() {
                     :key="record.id"
                     role="listitem"
                     :aria-labelledby="'template-title-' + record.id"
-                    class="grid grid-cols-2 items-start gap-4 px-5 py-5 sm:grid-cols-4 xl:grid-cols-[minmax(0,1fr)_5rem_7rem_6rem_7rem_7rem]"
+                    class="grid grid-cols-2 items-center gap-4 px-5 py-5 sm:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_5.5rem_8rem_7.5rem_4.5rem]"
                 >
-                    <div class="col-span-2 min-w-0 sm:col-span-4 xl:col-span-1">
+                    <div class="col-span-2 min-w-0 sm:col-span-3 xl:col-span-1">
                         <h2
                             :id="'template-title-' + record.id"
                             class="text-sm leading-6 font-semibold"
@@ -524,28 +523,6 @@ function submit() {
                     </dl>
                     <dl>
                         <dt class="mb-1 text-xs text-slate-500 xl:sr-only">
-                            Usage
-                        </dt>
-                        <dd
-                            class="text-sm"
-                            :class="
-                                record.periods_count
-                                    ? 'text-slate-700 dark:text-slate-200'
-                                    : 'text-slate-500 dark:text-slate-400'
-                            "
-                        >
-                            {{
-                                record.periods_count
-                                    ? record.periods_count +
-                                      (record.periods_count === 1
-                                          ? ' period'
-                                          : ' periods')
-                                    : 'Not assigned'
-                            }}
-                        </dd>
-                    </dl>
-                    <dl>
-                        <dt class="mb-1 text-xs text-slate-500 xl:sr-only">
                             Status
                         </dt>
                         <dd>
@@ -566,24 +543,8 @@ function submit() {
                         </dd>
                     </dl>
                     <div
-                        class="col-span-2 flex items-center gap-1 sm:col-span-4 xl:col-span-1 xl:justify-end"
+                        class="col-span-2 flex items-center justify-end gap-1 sm:col-span-3 xl:col-span-1"
                     >
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            :aria-label="
-                                'Preview ' +
-                                record.name +
-                                ', version ' +
-                                record.version
-                            "
-                            @click="view(record)"
-                            ><Eye
-                                class="size-3.5"
-                                aria-hidden="true"
-                            />View</Button
-                        >
                         <DropdownMenu>
                             <DropdownMenuTrigger as-child
                                 ><Button
@@ -602,6 +563,12 @@ function submit() {
                                         aria-hidden="true" /></Button
                             ></DropdownMenuTrigger>
                             <DropdownMenuContent align="end" class="w-52">
+                                <DropdownMenuItem @select="view(record)"
+                                    ><Eye
+                                        class="size-4"
+                                        aria-hidden="true"
+                                    />View template</DropdownMenuItem
+                                >
                                 <DropdownMenuItem
                                     v-if="!record.is_locked"
                                     @select="edit(record)"

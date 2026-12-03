@@ -58,23 +58,18 @@ export function useSchoolNavigationGroups() {
                     title:
                         permissions.includes('evaluations.monitor') ||
                         permissions.includes('results.view-all')
-                            ? 'Evaluation portals'
+                            ? 'Evaluation Result'
                             : 'My Evaluations',
                     items: [
                         {
-                            title: permissions.includes('evaluations.monitor')
-                                ? 'Student evaluations'
-                                : 'Evaluate teachers',
+                            title: 'Evaluate teachers',
                             href: evaluations(),
                             icon: ClipboardList,
-                            anyPermissions: [
-                                'evaluations.submit',
-                                'evaluations.monitor',
-                            ],
+                            permission: 'evaluations.submit',
                         },
                         {
                             title: permissions.includes('results.view-all')
-                                ? 'Teacher results'
+                                ? 'Evaluation Result'
                                 : 'My results',
                             href: results(),
                             icon: FileText,

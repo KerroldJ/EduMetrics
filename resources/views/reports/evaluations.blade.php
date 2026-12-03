@@ -40,7 +40,7 @@
         <p><strong>Status:</strong> {{ $selectedPeriod['status'] === 'released' ? 'Released' : 'Provisional' }}</p>
         <p><strong>Submitted evaluations:</strong> {{ collect($results)->sum('count') }}</p>
     </div>
-    <p class="note">Scores are weighted means rounded to two decimal places. Provisional results are for administrative review. Teachers receive only released results that meet the minimum response threshold. Compare scores using the same template version and rating scale.</p>
+    <p class="note">Scores are weighted means rounded to two decimal places. Provisional results are for administrative review. Teachers receive released results once a period is published. Compare scores using the same template version and rating scale.</p>
     @if (count($results))
         <table>
             <thead>

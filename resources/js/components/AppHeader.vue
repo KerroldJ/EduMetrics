@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { ChevronDown, Menu } from '@lucide/vue';
+import { ChevronDown, Menu, UserRound } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import LogoutDialog from '@/components/LogoutDialog.vue';
@@ -21,7 +21,6 @@ import {
 } from '@/components/ui/sheet';
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
-import { getInitials } from '@/composables/useInitials';
 import { useSchoolNavigationGroups } from '@/composables/useSchoolNavigation';
 import { dashboard } from '@/routes';
 
@@ -202,11 +201,13 @@ function preserveDialogFocus(event: Event) {
                         <Button
                             id="header-account-menu-trigger"
                             variant="ghost"
-                            class="h-9 gap-2 rounded-full pr-2.5 pl-1.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                            size="icon"
+                            class="size-9 rounded-full p-0 text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#185b94]/30 dark:text-slate-200 dark:hover:bg-slate-800"
+                            :title="auth.user.name"
                             aria-label="Open account menu"
                         >
                             <Avatar
-                                class="size-7 border border-slate-200 dark:border-slate-700"
+                                class="size-9 border border-slate-200/90 transition-colors hover:border-[#185b94]/40 dark:border-slate-700 dark:hover:border-blue-400/50"
                             >
                                 <AvatarImage
                                     v-if="auth.user.avatar"
@@ -214,20 +215,14 @@ function preserveDialogFocus(event: Event) {
                                     :alt="auth.user.name"
                                 />
                                 <AvatarFallback
-                                    class="bg-blue-50 text-xs font-medium text-[#185b94] dark:bg-blue-950 dark:text-blue-300"
+                                    class="bg-blue-50 text-[#185b94] dark:bg-blue-950 dark:text-blue-300"
                                 >
-                                    {{ getInitials(auth.user.name) }}
+                                    <UserRound
+                                        class="size-[18px]"
+                                        aria-hidden="true"
+                                    />
                                 </AvatarFallback>
                             </Avatar>
-                            <span
-                                class="hidden max-w-32 truncate text-sm font-medium sm:inline-block"
-                            >
-                                {{ auth.user.name }}
-                            </span>
-                            <ChevronDown
-                                class="hidden size-3.5 opacity-60 sm:inline-block"
-                                aria-hidden="true"
-                            />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent

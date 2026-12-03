@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import { onMounted } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import StudentProfileMenu from '@/components/StudentProfileMenu.vue';
 import { Toaster } from '@/components/ui/sonner';
 import { useStudentView } from '@/composables/useSchoolNavigation';
 import AppLayout from '@/layouts/app/AppHeaderLayout.vue';
+import { showInitialNotice } from '@/lib/flashToast';
 import { index as evaluations } from '@/routes/evaluations';
 import type { BreadcrumbItem } from '@/types';
 
-const { breadcrumbs = [] } = defineProps<{
+defineProps<{
     breadcrumbs?: BreadcrumbItem[];
 }>();
+const page = usePage();
 const studentView = useStudentView();
+
+onMounted(() => {
+    showInitialNotice(page.props.notice);
+});
 </script>
 
 <template>
@@ -38,7 +45,7 @@ const studentView = useStudentView();
         <main class="flex min-w-0 flex-1 flex-col overflow-x-clip">
             <slot />
         </main>
-        <Toaster />
+        <Toaster position="top-right" rich-colors />
     </div>
-    <AppLayout v-else :breadcrumbs="breadcrumbs"><slot /></AppLayout>
+    <AppLayout v-else><slot /></AppLayout>
 </template>

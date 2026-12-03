@@ -1,91 +1,68 @@
 <script setup lang="ts">
-import { dashboard } from '@/routes';
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import DashboardAnalytics from '@/components/DashboardAnalytics.vue';
 import SchoolPage from '@/components/SchoolPage.vue';
+import TeacherDashboard from '@/components/TeacherDashboard.vue';
 import { Button } from '@/components/ui/button';
 import { useSchoolNavigation } from '@/composables/useSchoolNavigation';
-import { edit } from '@/routes/profile';
-import { index as evaluations } from '@/routes/evaluations';
-import { index as results } from '@/routes/results';
-import { index as reports } from '@/routes/reports';
-import { index as strands } from '@/routes/strands';
+import { dashboard } from '@/routes';
 import { index as assignments } from '@/routes/assignments';
+import { index as evaluations } from '@/routes/evaluations';
 import { index as forms } from '@/routes/forms';
 import { index as periods } from '@/routes/periods';
+import { edit } from '@/routes/profile';
+import { index as reports } from '@/routes/reports';
+import { index as results } from '@/routes/results';
+import { index as strands } from '@/routes/strands';
 import type {
     DashboardAnalytics as Analytics,
     DashboardFilters,
+    DashboardOverview,
     DashboardPeriod,
+    TeacherDashboardData,
 } from '@/types/dashboard';
+
 defineOptions({
     layout: {
         breadcrumbs: [{ title: 'Dashboard', href: dashboard() }],
     },
 });
 
-type Overview = {
-    teacherCount: number;
-    studentCount: number;
-    accountCount: number;
-    verifiedCount: number;
-    recentAccounts: {
-        id: number;
-        name: string;
-        email: string;
-        verified: boolean;
-        roles: string[];
-    }[];
-};
 const props = defineProps<{
     audience: 'admin' | 'teacher' | 'student' | 'member';
     roleLabel: string;
-    overview: Overview | null;
+    overview: DashboardOverview | null;
     activity: Record<string, number>;
     analytics: Analytics | null;
+    teacherDashboard: TeacherDashboardData | null;
     evaluationPeriods: DashboardPeriod[];
     filters: DashboardFilters;
 }>();
+
 const page = usePage();
 const navigation = useSchoolNavigation();
+const searchQuery = ref('');
+
 const modules = computed(() =>
     navigation.value.filter((item) => item.title !== 'Dashboard'),
 );
+
 const stats = computed(() =>
-    props.overview
+    props.audience === 'student'
         ? [
-              { label: 'Teacher accounts', value: props.overview.teacherCount },
-              { label: 'Student accounts', value: props.overview.studentCount },
               {
-                  label: 'Open evaluation periods',
-                  value: props.activity.openPeriodCount,
+                  label: 'Evaluations to complete',
+                  value: props.activity.pendingCount,
               },
               {
-                  label: 'Submitted evaluations',
-                  value: props.activity.submissionCount,
+                  label: 'Evaluations submitted',
+                  value: props.activity.submittedCount,
               },
           ]
-        : props.audience === 'student'
-          ? [
-                {
-                    label: 'Evaluations to complete',
-                    value: props.activity.pendingCount,
-                },
-                {
-                    label: 'Evaluations submitted',
-                    value: props.activity.submittedCount,
-                },
-            ]
-          : props.audience === 'teacher'
-            ? [
-                  {
-                      label: 'Released evaluation periods',
-                      value: props.activity.releasedCount,
-                  },
-              ]
-            : [],
+        : [],
 );
+
 const preparation = computed(() => [
     { title: 'Strands', count: props.activity.strandCount, url: strands() },
     {
@@ -104,6 +81,20 @@ const preparation = computed(() => [
         url: periods(),
     },
 ]);
+
+const filteredAccounts = computed(() => {
+    const accounts = props.overview?.recentAccounts ?? [];
+    const query = searchQuery.value.trim().toLowerCase();
+    if (!query) return accounts;
+
+    return accounts.filter(
+        (account) =>
+            account.name.toLowerCase().includes(query) ||
+            account.email.toLowerCase().includes(query) ||
+            account.roles.some((role) => role.toLowerCase().includes(query)),
+    );
+});
+
 const action = computed(() =>
     props.audience === 'admin'
         ? { title: 'Review evaluation reports', href: reports() }
@@ -114,6 +105,7 @@ const action = computed(() =>
             : null,
 );
 </script>
+
 <template>
     <SchoolPage
         :title="
@@ -127,48 +119,66 @@ const action = computed(() =>
         "
         :description="
             audience === 'admin'
-                ? 'Track student participation and evaluation submissions across your school.'
-                : 'Teacher performance evaluation for your school community.'
+                ? 'Track student participation, evaluation cadence, and teacher submissions across your school.'
+                : audience === 'teacher'
+                  ? 'Monitor your released teaching scores, criteria highlights, and evaluation schedule.'
+                  : 'Teacher performance evaluation for your school community.'
         "
-        ><template v-if="audience !== 'admin'" #actions
-            ><Button variant="outline" as-child
-                ><Link :href="edit()">Account settings</Link></Button
-            ></template
+    >
+        <template
+            v-if="audience !== 'admin' && audience !== 'teacher'"
+            #actions
         >
+            <Button variant="outline" as-child>
+                <Link :href="edit()">Account settings</Link>
+            </Button>
+        </template>
+
         <DashboardAnalytics
             v-if="audience === 'admin'"
+            v-model:search="searchQuery"
             :analytics="analytics"
             :periods="evaluationPeriods"
             :filters="filters"
+            :overview="overview"
+            :activity="activity"
         />
+
+        <TeacherDashboard
+            v-else-if="audience === 'teacher' && teacherDashboard"
+            :user-name="page.props.auth.user.name"
+            :role-label="roleLabel"
+            :data="teacherDashboard"
+        />
+
         <template v-else>
             <section
-                class="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-[#102f50] p-6 text-white sm:p-8"
+                class="flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-gradient-to-br from-[#102f50] via-[#1c4076] to-[#4f54c8] p-6 text-white shadow-lg shadow-indigo-950/15 sm:p-8"
             >
                 <div>
-                    <p class="text-sm text-blue-100">{{ roleLabel }}</p>
+                    <p class="text-sm text-indigo-100">{{ roleLabel }}</p>
                     <h2 class="mt-2 text-2xl font-semibold">
                         Welcome back, {{ page.props.auth.user.name }}
                     </h2>
                     <p
-                        class="mt-3 max-w-2xl text-sm leading-6 text-blue-100/85"
+                        class="mt-3 max-w-2xl text-sm leading-6 text-indigo-100/85"
                     >
                         {{
                             audience === 'student'
                                 ? 'Review your assigned teachers and complete each evaluation before its deadline.'
-                                : audience === 'teacher'
-                                  ? 'Review your released results, question averages, and anonymous student feedback.'
-                                  : 'Contact the school administrator to have your role and school enrollment confirmed.'
+                                : 'Contact the school administrator to have your role and school enrollment confirmed.'
                         }}
                     </p>
                 </div>
                 <Button
                     v-if="action"
                     as-child
-                    class="bg-white text-[#102f50] hover:bg-blue-50"
-                    ><Link :href="action.href">{{ action.title }}</Link></Button
+                    class="rounded-full bg-white text-[#102f50] hover:bg-indigo-50"
                 >
+                    <Link :href="action.href">{{ action.title }}</Link>
+                </Button>
             </section>
+
             <div
                 v-if="stats.length"
                 class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -176,38 +186,51 @@ const action = computed(() =>
                 <section
                     v-for="stat in stats"
                     :key="stat.label"
-                    class="school-panel"
+                    class="rounded-3xl bg-white p-5 shadow-[0_10px_30px_-14px_rgba(79,70,229,0.14)] ring-1 ring-indigo-950/[0.04] dark:bg-slate-900 dark:ring-slate-800"
                 >
                     <h2 class="text-sm text-slate-500">{{ stat.label }}</h2>
-                    <p class="mt-3 text-3xl font-semibold">
+                    <p class="mt-3 text-3xl font-semibold tabular-nums">
                         {{ (stat.value ?? 0).toLocaleString() }}
                     </p>
                 </section>
             </div>
-            <section v-if="modules.length" class="school-panel">
+
+            <section
+                v-if="modules.length"
+                class="rounded-3xl bg-white p-6 shadow-[0_10px_30px_-14px_rgba(79,70,229,0.14)] ring-1 ring-indigo-950/[0.04] dark:bg-slate-900 dark:ring-slate-800"
+            >
                 <h2 class="font-semibold">Your workspace</h2>
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <Link
                         v-for="item in modules"
                         :key="item.title"
                         :href="item.href"
-                        class="flex items-center gap-3 rounded-lg border border-slate-200 px-4 py-4 text-sm font-medium transition-colors hover:border-blue-300 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:border-slate-700 dark:hover:bg-slate-800"
-                        ><component
-                            :is="item.icon"
-                            class="size-5 text-[#376d9d] dark:text-blue-300"
-                            aria-hidden="true"
-                        />{{ item.title }}</Link
+                        class="flex items-center gap-3 rounded-2xl border border-indigo-100/80 px-4 py-4 text-sm font-medium transition-colors hover:border-[#5856d6]/40 hover:bg-[#f4f5fe] focus-visible:ring-2 focus-visible:ring-[#5856d6] focus-visible:outline-none dark:border-slate-700 dark:hover:bg-slate-800"
                     >
+                        <component
+                            :is="item.icon"
+                            class="size-5 text-[#5856d6] dark:text-indigo-300"
+                            aria-hidden="true"
+                        />
+                        {{ item.title }}
+                    </Link>
                 </div>
             </section>
         </template>
+
         <div
             v-if="overview"
-            class="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]"
+            class="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]"
         >
-            <section class="school-panel min-w-0">
-                <div class="flex flex-wrap justify-between gap-2">
-                    <h2 class="font-semibold">Recent school accounts</h2>
+            <section
+                class="min-w-0 rounded-3xl bg-white p-6 shadow-[0_10px_30px_-14px_rgba(79,70,229,0.14)] ring-1 ring-indigo-950/[0.04] dark:bg-slate-900 dark:ring-slate-800"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2
+                        class="font-semibold text-slate-800 dark:text-slate-100"
+                    >
+                        Recent school accounts
+                    </h2>
                     <p class="text-xs text-slate-500">
                         {{ overview.accountCount }} accounts ·
                         {{ overview.verifiedCount }} verified emails
@@ -224,38 +247,79 @@ const action = computed(() =>
                         </thead>
                         <tbody>
                             <tr
-                                v-for="account in overview.recentAccounts"
+                                v-for="account in filteredAccounts"
                                 :key="account.id"
                             >
                                 <td>
-                                    {{ account.name }}
-                                    <p class="mt-1 text-xs text-slate-500">
+                                    <span
+                                        class="font-medium text-slate-800 dark:text-slate-100"
+                                    >
+                                        {{ account.name }}
+                                    </span>
+                                    <p class="mt-0.5 text-xs text-slate-400">
                                         {{ account.email }}
                                     </p>
                                 </td>
                                 <td>
-                                    {{
-                                        account.roles.join(', ') || 'Unassigned'
-                                    }}
+                                    <span
+                                        class="inline-flex rounded-full bg-[#f1f3fc] px-2.5 py-0.5 text-xs font-medium text-[#5457c9] dark:bg-indigo-950 dark:text-indigo-300"
+                                    >
+                                        {{
+                                            account.roles.join(', ') ||
+                                            'Unassigned'
+                                        }}
+                                    </span>
                                 </td>
                                 <td>
-                                    {{
-                                        account.verified
-                                            ? 'Verified'
-                                            : 'Unverified'
-                                    }}
+                                    <span
+                                        class="inline-flex items-center gap-1.5 text-xs font-medium"
+                                        :class="
+                                            account.verified
+                                                ? 'text-emerald-600 dark:text-emerald-400'
+                                                : 'text-[#ee8b60] dark:text-orange-300'
+                                        "
+                                    >
+                                        <span
+                                            class="size-1.5 rounded-full"
+                                            :class="
+                                                account.verified
+                                                    ? 'bg-emerald-500'
+                                                    : 'bg-[#ee8b60]'
+                                            "
+                                        />
+                                        {{
+                                            account.verified
+                                                ? 'Verified'
+                                                : 'Unverified'
+                                        }}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr v-if="!filteredAccounts.length">
+                                <td
+                                    colspan="3"
+                                    class="py-6 text-center text-xs text-slate-400"
+                                >
+                                    No recent accounts match your search.
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </section>
-            <section class="school-panel">
-                <h2 class="font-semibold">Evaluation preparation</h2>
-                <p class="mt-2 text-sm text-slate-500">
+
+            <section
+                class="rounded-3xl bg-white p-6 shadow-[0_10px_30px_-14px_rgba(79,70,229,0.14)] ring-1 ring-indigo-950/[0.04] dark:bg-slate-900 dark:ring-slate-800"
+            >
+                <h2 class="font-semibold text-slate-800 dark:text-slate-100">
+                    Evaluation preparation
+                </h2>
+                <p class="mt-1.5 text-sm text-slate-500">
                     Complete each part before opening a period.
                 </p>
-                <ul class="mt-4 divide-y dark:divide-slate-800">
+                <ul
+                    class="mt-4 divide-y divide-indigo-50 dark:divide-slate-800"
+                >
                     <li
                         v-for="item in preparation"
                         :key="item.title"
@@ -263,44 +327,47 @@ const action = computed(() =>
                     >
                         <Link
                             :href="item.url"
-                            class="flex items-center justify-between gap-3 text-sm"
-                            ><span class="font-medium">{{ item.title }}</span
-                            ><span
+                            class="flex items-center justify-between gap-3 text-sm transition-colors hover:text-[#5457c9] dark:hover:text-indigo-300"
+                        >
+                            <span class="font-medium">{{ item.title }}</span>
+                            <span
+                                class="rounded-full px-2.5 py-0.5 text-xs font-medium"
                                 :class="
                                     item.count
-                                        ? 'text-emerald-700 dark:text-emerald-300'
-                                        : 'text-amber-700 dark:text-amber-300'
+                                        ? 'bg-[#f1f3fc] text-[#5457c9] dark:bg-indigo-950 dark:text-indigo-300'
+                                        : 'bg-[#fdf2ec] text-[#d36738] dark:bg-orange-950/60 dark:text-orange-300'
                                 "
-                                >{{
+                            >
+                                {{
                                     item.count
                                         ? item.count + ' available'
                                         : 'Set up'
-                                }}</span
-                            ></Link
-                        >
+                                }}
+                            </span>
+                        </Link>
                     </li>
                 </ul>
             </section>
         </div>
-        <section v-else class="school-panel">
+
+        <section
+            v-else-if="audience !== 'teacher'"
+            class="rounded-3xl bg-white p-6 shadow-[0_10px_30px_-14px_rgba(79,70,229,0.14)] ring-1 ring-indigo-950/[0.04] dark:bg-slate-900 dark:ring-slate-800"
+        >
             <h2 class="font-semibold">
                 {{
-                    audience === 'teacher'
-                        ? 'When will my results appear?'
-                        : audience === 'student'
-                          ? 'How do I get started?'
-                          : 'Your access is being prepared'
+                    audience === 'student'
+                        ? 'How do I get started?'
+                        : 'Your access is being prepared'
                 }}
             </h2>
             <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
                 {{
-                    audience === 'teacher'
-                        ? 'Your administrator must close and release the evaluation period. Groups with fewer than the required responses remain private.'
-                        : audience === 'student'
-                          ? 'Open Evaluate teachers to select your assigned strand and see available evaluations. If your enrollment or teachers are missing, contact your school administrator.'
-                          : 'Your administrator will assign your role. You can keep your account details current using Account settings.'
+                    audience === 'student'
+                        ? 'Open Evaluate teachers to select your assigned strand and see available evaluations. If your enrollment or teachers are missing, contact your school administrator.'
+                        : 'Your administrator will assign your role. You can keep your account details current using Account settings.'
                 }}
             </p>
-        </section></SchoolPage
-    >
+        </section>
+    </SchoolPage>
 </template>
